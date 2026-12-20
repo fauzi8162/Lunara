@@ -9,6 +9,7 @@
 **Lunara** adalah aplikasi web *single-file* bergaya feminin dan modern untuk mencatat siklus menstruasi, memprediksi haid berikutnya serta ovulasi, menganalisis status normalitas siklus, dan memetakan peluang kehamilan (HB) harian berdasarkan model ilmiah. Seluruh data disimpan **100% secara lokal** di browser perangkat pengguna tanpa server maupun pengiriman data ke pihak ketiga.
 
 Link Aplikasi : https://fauzi8162.github.io/Lunara/
+✅ PWA Support 📱
 
 ---
 
@@ -147,7 +148,7 @@ Perhitungan **Lunara** disusun berdasarkan statistik kalender untuk tujuan **edu
 ## Rencana Pengembangan
 
 Beberapa ide pengembangan lanjutan yang dapat ditambahkan di versi berikutnya:
-- [ ] Dukungan PWA (*manifest.json* & *service worker*) agar 100% dapat dibuka tanpa internet setelah kunjungan pertama.
+- [✅] Dukungan PWA (*manifest.json* & *service worker*) agar 100% dapat dibuka tanpa internet setelah kunjungan pertama.
 - [ ] Pengingat lokal / ekspor jadwal prediksi haid & masa subur ke file kalender (`.ics`).
 - [ ] Pencatatan gejala harian tambahan (suhu basal tubuh/BBT, lendir serviks, suasana hati, hasil tes LH/ovulasi).
 - [ ] Kunci PIN opsional untuk privasi tambahan pada perangkat bersama.
