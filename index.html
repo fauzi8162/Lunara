@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Lunara — Pencatat Siklus Menstruasi & Analisis Masa Subur</title>
+  <meta name="description" content="Pencatat siklus menstruasi, prediksi haid, analisis masa subur, dan estimasi peluang HB. Data disimpan 100% lokal di perangkat." />
+
+  <!-- PWA Meta & Manifest -->
+  <meta name="theme-color" id="meta-theme-color" content="#FFF8FA" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Lunara" />
+  <meta name="application-name" content="Lunara" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+
+  <!-- Google Fonts: Plus Jakarta Sans & Playfair Display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+          },
+          colors: {
+            lunara: {
+              bg: '#FFF8FA',
+              card: '#FFFFFF',
+              border: '#FCE7F3',
+              rose: '#E11D48',
+              berry: '#DB2777',
+              violet: '#7C3AED',
+              lavender: '#9333EA',
+              teal: '#0D9488',
+              amber: '#D97706',
+              darkBg: '#130D16',
+              darkCard: '#1E1423',
+              darkBorder: '#382540',
+            }
+          },
+          boxShadow: {
+            soft: '0 8px 30px -12px rgba(219, 39, 119, 0.14)',
+            glow: '0 10px 35px -10px rgba(192, 132, 252, 0.25)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-brand {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(219, 39, 119, 0.25); border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background: rgba(244, 114, 182, 0.25); }
+
+    /* Fade transition for tabs */
+    .tab-panel { animation: fadeSlide 0.24s ease-out; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Dashed border for predicted period in calendar */
+    .cal-pred-period {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(225, 29, 72, 0.08),
+        rgba(225, 29, 72, 0.08) 4px,
+        rgba(225, 29, 72, 0.02) 4px,
+        rgba(225, 29, 72, 0.02) 8px
+      );
+      border: 1.5px dashed rgba(225, 29, 72, 0.45);
+    }
+    .dark .cal-pred-period {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(244, 114, 182, 0.14),
+        rgba(244, 114, 182, 0.14) 4px,
+        rgba(244, 114, 182, 0.04) 4px,
+        rgba(244, 114, 182, 0.04) 8px
+      );
+      border: 1.5px dashed rgba(244, 114, 182, 0.5);
+    }
+    /* Hide number input arrows */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      cursor: pointer;
+      opacity: 0.7;
+    }
+    .dark input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85) hue-rotate(300deg);
+    }
+  </style>
+</head>
+<body class="bg-[#FFF8FA] dark:bg-[#130D16] text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[90] flex flex-col gap-2 max-w-xs sm:max-w-sm w-full pointer-events-none px-2 sm:px-0"></div>
+
+  <!-- Onboarding Screen (shown when no profiles exist) -->
+  <div id="onboarding-screen" class="hidden min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-xl bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl shadow-soft p-6 sm:p-8 relative overflow-hidden">
+      <!-- Decorative gradient blobs -->
+      <div class="absolute -top-16 -right-16 w-44 h-44 rounded-full bg-rose-200/40 dark:bg-pink-500/10 blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-16 -left-16 w-44 h-44 rounded-full bg-purple-200/40 dark:bg-purple-500/10 blur-3xl pointer-events-none"></div>
+
+      <div class="relative z-10">
+        <div class="flex items-center justify-between mb-6">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 to-purple-600 flex items-center justify-center text-white shadow-md">
+              <i data-lucide="moon-star" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <h1 class="font-brand text-2xl sm:text-3xl font-bold tracking-tight text-rose-600 dark:text-pink-400">Lunara</h1>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Pencatat Siklus & Analisis Kesuburan</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" data-pwa-install-btn onclick="PWA.promptInstall()" title="Install Lunara ke Layar Utama"
+              class="hidden items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-500/40 bg-rose-50/80 dark:bg-rose-900/25 text-rose-600 dark:text-pink-300 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-xs font-bold transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">Install</span>
+            </button>
+            <button onclick="UI.toggleDarkMode()" title="Ganti Tema" class="p-2.5 rounded-xl border border-rose-100 dark:border-[#382540] bg-rose-50/70 dark:bg-[#2a1c31] text-rose-600 dark:text-pink-300 hover:scale-105 transition">
+              <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+              <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+            </button>
+          </div>
+        </div>
+
+        <h2 class="text-lg sm:text-xl font-bold mb-1">Selamat Datang di Lunara 🌸</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
+          Isi data awal minimal di bawah ini. Seluruh catatan disimpan aman secara lokal di perangkat Anda (tanpa server).
+        </p>
+
+        <form id="onboarding-form" class="space-y-4">
+          <div>
+            <label class="block text-sm font-semibold mb-1.5" for="ob-name">Nama Profil <span class="text-rose-500">*</span></label>
+            <input id="ob-name" type="text" required placeholder="Contoh: Nadia, Siti, atau Istri"
+              class="w-full px-4 py-2.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] focus:outline-none focus:ring-2 focus:ring-rose-400/50 text-sm" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold mb-1.5" for="ob-hpht">HPHT / Mulai Haid Terakhir <span class="text-rose-500">*</span></label>
+              <input id="ob-hpht" type="date" required
+                class="w-full px-4 py-2.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] focus:outline-none focus:ring-2 focus:ring-rose-400/50 text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold mb-1.5" for="ob-clean">Tanggal Suci Terakhir <span class="text-xs font-normal text-slate-400">(opsional)</span></label>
+              <input id="ob-clean" type="date"
+                class="w-full px-4 py-2.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] focus:outline-none focus:ring-2 focus:ring-rose-400/50 text-sm" />
+            </div>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 -mt-2 flex items-start gap-1.5">
+            <i data-lucide="info" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-rose-400"></i>
+            <span>Tanggal suci = hari pertama bersih/berhenti darah haid. Lama haid dihitung dari tanggal mulai hingga sehari sebelum tanggal suci.</span>
+          </p>
+
+          <div>
+            <label class="block text-sm font-semibold mb-1.5" for="ob-dob">Tanggal Lahir <span class="text-xs font-normal text-slate-400">(opsional)</span></label>
+            <input id="ob-dob" type="date"
+              class="w-full px-4 py-2.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] focus:outline-none focus:ring-2 focus:ring-rose-400/50 text-sm" />
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Digunakan untuk menyesuaikan standar siklus normal berdasarkan usia & estimasi kurva kesuburan.</p>
+          </div>
+
+          <!-- Collapsible Advanced Settings -->
+          <details class="rounded-2xl border border-rose-100 dark:border-[#382540] bg-rose-50/40 dark:bg-[#18101E] p-3.5 group">
+            <summary class="text-sm font-semibold cursor-pointer flex items-center justify-between list-none text-slate-700 dark:text-slate-200">
+              <span class="flex items-center gap-2"><i data-lucide="sliders-horizontal" class="w-4 h-4 text-rose-500"></i> Pengaturan Lanjutan (Opsional)</span>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform"></i>
+            </summary>
+            <div class="mt-4 space-y-3 pt-2 border-t border-rose-100 dark:border-[#382540]">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold mb-1" for="ob-cycle">Estimasi Awal Siklus (hari)</label>
+                  <input id="ob-cycle" type="number" min="20" max="45" value="28"
+                    class="w-full px-3 py-2 rounded-xl border border-rose-200 dark:border-[#382540] bg-white dark:bg-[#1E1423] text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1" for="ob-luteal">Panjang Fase Luteal (hari)</label>
+                  <input id="ob-luteal" type="number" min="10" max="17" value="14"
+                    class="w-full px-3 py-2 rounded-xl border border-rose-200 dark:border-[#382540] bg-white dark:bg-[#1E1423] text-sm" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1" for="ob-goal">Tujuan Pemantauan</label>
+                <select id="ob-goal" class="w-full px-3 py-2 rounded-xl border border-rose-200 dark:border-[#382540] bg-white dark:bg-[#1E1423] text-sm">
+                  <option value="monitor">Pemantauan Siklus Umum</option>
+                  <option value="promil">Program Hamil (Promil)</option>
+                  <option value="natural">Kenali Masa Subur / Jaga Jarak Alami</option>
+                </select>
+              </div>
+            </div>
+          </details>
+
+          <div class="pt-2 flex flex-col sm:flex-row gap-3">
+            <button type="submit" class="flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white font-semibold text-sm shadow-md shadow-rose-500/20 flex items-center justify-center gap-2 transition">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              Simpan & Mulai Hitung
+            </button>
+            <button type="button" onclick="App.loadDemoProfile()" class="py-3 px-4 rounded-xl border border-purple-200 dark:border-purple-500/40 bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/35 font-semibold text-sm flex items-center justify-center gap-2 transition">
+              <i data-lucide="flask-conical" class="w-4 h-4"></i>
+              Coba Data Contoh (Demo)
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Application Shell -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-40 backdrop-blur-lg bg-white/85 dark:bg-[#130D16]/85 border-b border-[#FCE7F3] dark:border-[#382540]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 shrink-0 cursor-pointer" onclick="UI.switchTab('home')">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-purple-600 flex items-center justify-center text-white shadow-sm">
+            <i data-lucide="moon-star" class="w-5 h-5"></i>
+          </div>
+          <div class="leading-tight">
+            <span class="font-brand text-xl font-bold text-rose-600 dark:text-pink-400">Lunara</span>
+            <p class="hidden sm:block text-[10px] font-medium text-slate-400 tracking-wide uppercase">Siklus & Kesuburan</p>
+          </div>
+        </div>
+
+        <!-- Desktop Navigation Tabs -->
+        <nav class="hidden lg:flex items-center gap-1 bg-rose-50/70 dark:bg-[#1E1423] p-1 rounded-2xl border border-rose-100 dark:border-[#382540]">
+          <button data-nav="home" onclick="UI.switchTab('home')" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Beranda
+          </button>
+          <button data-nav="calendar" onclick="UI.switchTab('calendar')" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="calendar-days" class="w-4 h-4"></i> Kalender
+          </button>
+          <button data-nav="fertility" onclick="UI.switchTab('fertility')" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="heart-pulse" class="w-4 h-4"></i> Masa Subur & HB
+          </button>
+          <button data-nav="history" onclick="UI.switchTab('history')" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="history" class="w-4 h-4"></i> Riwayat
+          </button>
+          <button data-nav="profile" onclick="UI.switchTab('profile')" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="user-cog" class="w-4 h-4"></i> Profil & Data
+          </button>
+        </nav>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <!-- Profile Switcher Dropdown -->
+          <div class="relative" id="profile-switcher-wrap">
+            <button onclick="UI.toggleProfileDropdown()" class="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/60 dark:bg-[#1E1423] hover:bg-rose-100/70 dark:hover:bg-[#2a1c31] transition text-sm">
+              <span id="header-profile-avatar" class="w-6 h-6 rounded-full bg-gradient-to-br from-rose-400 to-purple-500 text-white text-xs font-bold flex items-center justify-center">S</span>
+              <span id="header-profile-name" class="font-semibold max-w-[68px] sm:max-w-[120px] truncate">Profil</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+            </button>
+            <div id="profile-dropdown" class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] shadow-xl p-2 z-50">
+              <div class="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Ganti Profil</div>
+              <div id="profile-dropdown-list" class="space-y-1 max-h-56 overflow-y-auto"></div>
+              <div class="mt-2 pt-2 border-t border-rose-100 dark:border-[#382540]">
+                <button onclick="UI.openAddProfileModal(); UI.closeProfileDropdown();" class="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-sm font-semibold text-rose-600 dark:text-pink-400 hover:bg-rose-50 dark:hover:bg-[#2a1c31] transition">
+                  <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Profil Baru
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- PWA Install Button -->
+          <button type="button" data-pwa-install-btn onclick="PWA.promptInstall()" title="Install ke Layar Utama"
+            class="hidden items-center gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl border border-rose-200 dark:border-rose-500/40 bg-rose-50/80 dark:bg-rose-900/25 text-rose-600 dark:text-pink-300 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-xs font-bold transition shrink-0">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Install</span>
+          </button>
+
+          <!-- Dark Mode Toggle -->
+          <button onclick="UI.toggleDarkMode()" title="Ganti Tema Terang/Gelap" class="p-2 rounded-xl border border-rose-100 dark:border-[#382540] bg-white dark:bg-[#1E1423] text-slate-600 dark:text-pink-300 hover:bg-rose-50 dark:hover:bg-[#2a1c31] transition shrink-0">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          </button>
+
+          <!-- Quick Log Button -->
+          <button onclick="UI.openPeriodModal()" class="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white text-sm font-semibold shadow-sm transition shrink-0">
+            <i data-lucide="plus" class="w-4 h-4"></i> Catat Haid
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 lg:pb-12">
+
+      <!-- ==================== TAB 1: BERANDA ==================== -->
+      <section id="tab-home" class="tab-panel space-y-5"></section>
+
+      <!-- ==================== TAB 2: KALENDER ==================== -->
+      <section id="tab-calendar" class="tab-panel hidden space-y-5"></section>
+
+      <!-- ==================== TAB 3: MASA SUBUR & HB ==================== -->
+      <section id="tab-fertility" class="tab-panel hidden space-y-5"></section>
+
+      <!-- ==================== TAB 4: RIWAYAT ==================== -->
+      <section id="tab-history" class="tab-panel hidden space-y-5"></section>
+
+      <!-- ==================== TAB 5: PROFIL & DATA ==================== -->
+      <section id="tab-profile" class="tab-panel hidden space-y-5"></section>
+
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#1E1423]/95 backdrop-blur-lg border-t border-[#FCE7F3] dark:border-[#382540] px-2 pb-[env(safe-area-inset-bottom)]">
+      <div class="grid grid-cols-5 h-16">
+        <button data-mnav="home" onclick="UI.switchTab('home')" class="mnav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          <span>Beranda</span>
+        </button>
+        <button data-mnav="calendar" onclick="UI.switchTab('calendar')" class="mnav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold">
+          <i data-lucide="calendar-days" class="w-5 h-5"></i>
+          <span>Kalender</span>
+        </button>
+        <button data-mnav="fertility" onclick="UI.switchTab('fertility')" class="mnav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold">
+          <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+          <span>Subur</span>
+        </button>
+        <button data-mnav="history" onclick="UI.switchTab('history')" class="mnav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold">
+          <i data-lucide="history" class="w-5 h-5"></i>
+          <span>Riwayat</span>
+        </button>
+        <button data-mnav="profile" onclick="UI.switchTab('profile')" class="mnav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold">
+          <i data-lucide="user-cog" class="w-5 h-5"></i>
+          <span>Profil</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: CATAT / EDIT PERIODE ==================== -->
+  <div id="period-modal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-900/55 backdrop-blur-sm">
+    <div class="w-full max-w-xl max-h-[92vh] flex flex-col bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl shadow-2xl overflow-hidden">
+      <!-- Header Modal -->
+      <div class="px-5 sm:px-6 pt-5 pb-3.5 border-b border-rose-100 dark:border-[#382540] flex items-start justify-between gap-3 shrink-0 bg-rose-50/40 dark:bg-[#18101E]">
+        <div>
+          <h3 id="period-modal-title" class="text-lg font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
+            <i data-lucide="droplet" class="w-5 h-5 text-rose-500"></i>
+            Catat Periode Haid
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+            Lihat riwayat tersimpan di atas, lalu tambahkan periode haid terbaru atau periode sebelumnya yang masih Anda ingat.
+          </p>
+        </div>
+        <button onclick="UI.closePeriodModal()" title="Tutup" class="p-1.5 rounded-xl hover:bg-rose-100 dark:hover:bg-[#2a1c31] text-slate-400 shrink-0 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="overflow-y-auto px-5 sm:px-6 py-4 space-y-5 flex-1">
+        <!-- BAGIAN ATAS: Preview Data Siklus Haid Tersimpan -->
+        <div class="rounded-2xl border border-rose-100 dark:border-[#382540] bg-rose-50/40 dark:bg-[#160E1B] p-3.5 sm:p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="history" class="w-4 h-4 text-rose-500 shrink-0"></i>
+              <span class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 truncate">Data Siklus Haid Tersimpan</span>
+              <span id="pm-history-count" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-pink-300 shrink-0">0 Periode</span>
+            </div>
+            <button type="button" id="pm-toggle-full-btn" onclick="UI.togglePeriodModalFullHistory()" class="hidden text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 shrink-0">
+              <span>Lihat Data Lengkap</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <!-- Dynamic saved history preview (Ringkas / Lengkap) -->
+          <div id="pm-history-preview" class="space-y-2"></div>
+        </div>
+
+        <!-- Pemisah Visual -->
+        <div class="relative flex items-center">
+          <div class="flex-grow border-t border-rose-100 dark:border-[#382540]"></div>
+          <span class="mx-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">Formulir Pencatatan</span>
+          <div class="flex-grow border-t border-rose-100 dark:border-[#382540]"></div>
+        </div>
+
+        <!-- BAGIAN BAWAH: Formulir Tambah / Edit Periode -->
+        <form id="period-form" class="space-y-4">
+          <input type="hidden" id="pm-id" />
+
+          <!-- Contextual Guidance Banner (e.g., from "+ Isi Data Haid Sebelumnya") -->
+          <div id="pm-context-banner" class="hidden rounded-2xl border border-amber-200 dark:border-amber-700/40 bg-amber-50/90 dark:bg-amber-900/20 p-3 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
+            <i data-lucide="lightbulb" class="w-4 h-4 shrink-0 mt-0.5 text-amber-500"></i>
+            <span id="pm-context-banner-text"></span>
+          </div>
+
+          <!-- Indikator Mode (Tambah Baru vs Edit) -->
+          <div id="pm-mode-bar" class="rounded-2xl border p-3 flex flex-wrap items-center justify-between gap-2 transition-colors bg-emerald-50/70 border-emerald-200 dark:bg-emerald-900/15 dark:border-emerald-800/40">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h4 id="pm-mode-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">+ Tambah Periode Baru</h4>
+                <span id="pm-mode-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Mode Tambah</span>
+              </div>
+              <p id="pm-mode-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Bisa diisi tanggal haid terbaru maupun periode bulan-bulan sebelumnya. Sistem otomatis mengurutkan kronologis.
+              </p>
+            </div>
+            <button type="button" id="pm-cancel-edit-btn" onclick="UI.switchPeriodModalToAddMode()" class="hidden text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-600/50 bg-white dark:bg-[#1E1423] text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/30 transition shrink-0">
+              Batal Edit (Tambah Baru)
+            </button>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold mb-1.5" for="pm-start">Tanggal Mulai Haid (HPHT) <span class="text-rose-500">*</span></label>
+            <input id="pm-start" type="date" required class="w-full px-4 py-2.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] focus:outline-none focus:ring-2 focus:ring-rose-400/50 text-sm" />
+            <p id="pm-start-helper" class="hidden text-[11px] text-purple-600 dark:text-purple-400 mt-1 flex items-center gap-1"></p>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold mb-1.5" for="pm-end">Tanggal Suci / Selesai Haid <span class="text-xs font-normal text-slate-400">(opsional)</span></label>
+            <input id="pm-end" type="date" class="w-full px-4 py-2.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] focus:outline-none focus:ring-2 focus:ring-rose-400/50 text-sm" />
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Opsional, bisa dikosongkan jika masih haid atau diisi nanti. Tidak boleh sebelum tanggal mulai.</p>
+          </div>
+
+          <details class="rounded-2xl border border-rose-100 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] p-3">
+            <summary class="text-xs font-semibold cursor-pointer list-none flex items-center justify-between text-slate-600 dark:text-slate-300">
+              <span>Volume Darah (Flow) & Catatan Gejala (Opsional)</span>
+              <i data-lucide="chevron-down" class="w-4 h-4"></i>
+            </summary>
+            <div class="mt-3 space-y-3">
+              <div>
+                <label class="block text-xs font-semibold mb-1" for="pm-flow">Volume / Flow</label>
+                <select id="pm-flow" class="w-full px-3 py-2 rounded-xl border border-rose-200 dark:border-[#382540] bg-white dark:bg-[#1E1423] text-sm">
+                  <option value="sedang">Sedang (Normal)</option>
+                  <option value="ringan">Ringan / Sedikit</option>
+                  <option value="deras">Deras / Banyak</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1" for="pm-notes">Catatan (misal kram, aliran, mood)</label>
+                <textarea id="pm-notes" rows="2" placeholder="Contoh: kram ringan hari pertama, nyeri pinggang..." class="w-full px-3 py-2 rounded-xl border border-rose-200 dark:border-[#382540] bg-white dark:bg-[#1E1423] text-sm resize-none"></textarea>
+              </div>
+            </div>
+          </details>
+
+          <div class="flex gap-2.5 pt-1">
+            <button type="button" onclick="UI.closePeriodModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-[#382540] font-semibold text-sm hover:bg-slate-50 dark:hover:bg-[#2a1c31] transition">Tutup</button>
+            <button type="submit" id="pm-submit-btn" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white font-semibold text-sm shadow-sm transition">Simpan Periode Baru</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: TAMBAH PROFIL BARU ==================== -->
+  <div id="add-profile-modal" class="hidden fixed inset-0 z-[75] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-6 pt-5 pb-3.5 border-b border-rose-100 dark:border-[#382540] flex items-center justify-between gap-2 bg-rose-50/40 dark:bg-[#18101E]">
+        <h3 class="text-lg font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
+          <i data-lucide="user-plus" class="w-5 h-5 text-rose-500"></i> Tambah Profil Baru
+        </h3>
+        <button type="button" onclick="UI.closeAddProfileModal()" title="Tutup" class="p-1.5 rounded-xl hover:bg-rose-100 dark:hover:bg-[#2a1c31] text-slate-400 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="add-profile-form" class="p-6 space-y-4">
+        <div>
+          <label class="block text-sm font-semibold mb-1.5" for="ap-name">Nama Profil <span class="text-rose-500">*</span></label>
+          <input id="ap-name" type="text" required placeholder="Contoh: Rina, Istri, dll." class="w-full px-4 py-2.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] focus:outline-none focus:ring-2 focus:ring-rose-400/50 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-semibold mb-1.5" for="ap-hpht">HPHT Terakhir <span class="text-rose-500">*</span></label>
+            <input id="ap-hpht" type="date" required class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] focus:outline-none focus:ring-2 focus:ring-rose-400/50 text-sm" />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold mb-1.5" for="ap-clean">Tanggal Suci <span class="text-xs font-normal text-slate-400">(opsional)</span></label>
+            <input id="ap-clean" type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] focus:outline-none focus:ring-2 focus:ring-rose-400/50 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold mb-1.5" for="ap-dob">Tanggal Lahir <span class="text-xs font-normal text-slate-400">(opsional)</span></label>
+          <input id="ap-dob" type="date" class="w-full px-4 py-2.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] focus:outline-none focus:ring-2 focus:ring-rose-400/50 text-sm" />
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" onclick="UI.closeAddProfileModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-[#382540] font-semibold text-sm hover:bg-slate-50 dark:hover:bg-[#2a1c31] transition">Batal</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white font-semibold text-sm shadow-sm transition">Buat Profil</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: KONFIRMASI AKSI ==================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[85] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl shadow-2xl p-6 space-y-4">
+      <div class="flex items-start gap-3">
+        <span class="p-2.5 rounded-2xl bg-rose-100 dark:bg-rose-900/35 text-rose-600 dark:text-pink-400 shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </span>
+        <div>
+          <h3 id="confirm-title" class="text-base font-bold text-slate-800 dark:text-slate-100">Konfirmasi</h3>
+          <p id="confirm-message" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex gap-2.5 pt-1">
+        <button type="button" id="confirm-cancel-btn" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-[#382540] font-semibold text-sm hover:bg-slate-50 dark:hover:bg-[#2a1c31] transition">Batal</button>
+        <button type="button" id="confirm-ok-btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-sm transition">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: IMPOR JSON ==================== -->
+  <div id="import-modal" class="hidden fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl shadow-2xl p-6">
+      <h3 class="text-lg font-bold mb-1">Opsi Impor Backup</h3>
+      <p id="import-summary" class="text-sm text-slate-500 dark:text-slate-400 mb-4"></p>
+      <div class="space-y-2.5">
+        <button onclick="App.executeImport('merge')" class="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition">
+          Gabungkan dengan Data Saat Ini
+        </button>
+        <button onclick="App.executeImport('replace')" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition">
+          Timpa Semua Data Lama
+        </button>
+        <button onclick="document.getElementById('import-modal').classList.add('hidden')" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-[#382540] font-semibold text-sm">
+          Batal
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PWA: FLOATING INSTALL BANNER ==================== -->
+  <div id="pwa-install-banner" class="hidden fixed bottom-20 lg:bottom-5 left-4 right-4 lg:left-auto lg:right-5 lg:w-[23rem] z-[60] bg-white/95 dark:bg-[#1E1423]/95 backdrop-blur-lg border border-rose-200 dark:border-rose-500/40 rounded-2xl shadow-xl p-3.5">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-sm">
+        <i data-lucide="moon-star" class="w-5 h-5"></i>
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 leading-tight">Install Lunara</p>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">Akses lebih cepat &amp; offline langsung dari layar utama.</p>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="PWA.promptInstall()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white text-xs font-bold shadow-sm transition">
+          Install
+        </button>
+        <button type="button" onclick="PWA.dismissBanner()" title="Tutup" class="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 dark:hover:bg-[#2a1c31] transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PWA: UPDATE AVAILABLE BANNER ==================== -->
+  <div id="pwa-update-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[86] bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl shadow-xl px-4 py-2.5 whitespace-nowrap">
+    <div class="flex items-center gap-3 text-xs font-semibold">
+      <i data-lucide="refresh-cw" class="w-4 h-4 text-rose-400 dark:text-rose-600 shrink-0"></i>
+      <span>Versi baru Lunara tersedia!</span>
+      <button type="button" onclick="PWA.applyUpdate()" class="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold transition">Muat Ulang</button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PANDUAN INSTALL PWA (iOS / MANUAL) ==================== -->
+  <div id="pwa-guide-modal" class="hidden fixed inset-0 z-[88] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl shadow-2xl p-6 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-500 to-purple-600 flex items-center justify-center text-white shrink-0">
+            <i data-lucide="smartphone" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">Install ke Homescreen</h3>
+            <p id="pwa-guide-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">Petunjuk instalasi browser</p>
+          </div>
+        </div>
+        <button type="button" onclick="PWA.closeGuideModal()" title="Tutup" class="p-1.5 rounded-xl hover:bg-rose-50 dark:hover:bg-[#2a1c31] text-slate-400 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="pwa-guide-body" class="space-y-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></div>
+      <button type="button" onclick="PWA.closeGuideModal()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white font-semibold text-sm transition">
+        Mengerti
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+     * 1. DATE HELPERS (Local Timezone Safe — NO raw new Date("YYYY-MM-DD"))
+     * ===================================================================== */
+    const DateUtil = {
+      MONTHS_ID: ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],
+      MONTHS_SHORT: ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],
+      DAYS_ID: ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'],
+      DAYS_SHORT: ['Min','Sen','Sel','Rab','Kam','Jum','Sab'],
+
+      /** Parse "YYYY-MM-DD" safely into local midnight Date */
+      parseLocalDate(str) {
+        if (!str) return null;
+        if (str instanceof Date) return new Date(str.getFullYear(), str.getMonth(), str.getDate());
+        const parts = String(str).split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      },
+
+      /** Format Date to "YYYY-MM-DD" in local time */
+      toISO(date) {
+        const d = this.parseLocalDate(date);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      },
+
+      /** Today at local midnight */
+      today() {
+        const now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      },
+
+      /** Add N days to date */
+      addDays(date, n) {
+        const d = this.parseLocalDate(date);
+        d.setDate(d.getDate() + n);
+        return d;
+      },
+
+      /** Exact day difference (a - b) using UTC midnight to avoid DST issues */
+      diffDays(a, b) {
+        const da = this.parseLocalDate(a);
+        const db = this.parseLocalDate(b);
+        if (!da || !db) return 0;
+        const ua = Date.UTC(da.getFullYear(), da.getMonth(), da.getDate());
+        const ub = Date.UTC(db.getFullYear(), db.getMonth(), db.getDate());
+        return Math.round((ua - ub) / 86400000);
+      },
+
+      /** Format to readable Indonesian date */
+      formatID(date, short = false) {
+        const d = this.parseLocalDate(date);
+        if (!d) return '-';
+        const m = short ? this.MONTHS_SHORT[d.getMonth()] : this.MONTHS_ID[d.getMonth()];
+        return `${d.getDate()} ${m} ${d.getFullYear()}`;
+      },
+
+      formatDayMonth(date) {
+        const d = this.parseLocalDate(date);
+        if (!d) return '-';
+        return `${d.getDate()} ${this.MONTHS_SHORT[d.getMonth()]}`;
+      },
+
+      /** Calculate age in years from DOB */
+      getAge(dobStr) {
+        if (!dobStr) return null;
+        const dob = this.parseLocalDate(dobStr);
+        if (!dob) return null;
+        const now = this.today();
+        let age = now.getFullYear() - dob.getFullYear();
+        const mDiff = now.getMonth() - dob.getMonth();
+        if (mDiff < 0 || (mDiff === 0 && now.getDate() < dob.getDate())) age--;
+        return age >= 0 ? age : null;
+      }
+    };
+
+    /* =====================================================================
+     * 2. STORAGE LAYER (IndexedDB 'LunaraDB' v1 + localStorage fallback)
+     * ===================================================================== */
+    const StorageDB = {
+      DB_NAME: 'LunaraDB',
+      DB_VERSION: 1,
+      db: null,
+      mode: 'localStorage',
+      isPersisted: false,
+
+      async init() {
+        // Attempt persistent storage request safely
+        try {
+          if (navigator.storage && navigator.storage.persist) {
+            this.isPersisted = await navigator.storage.persist();
+          }
+        } catch (e) {
+          this.isPersisted = false;
+        }
+
+        // Attempt IndexedDB initialization
+        try {
+          if (!('indexedDB' in window)) throw new Error('IndexedDB unavailable');
+          this.db = await new Promise((resolve, reject) => {
+            const req = indexedDB.open(this.DB_NAME, this.DB_VERSION);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains('profiles')) {
+                db.createObjectStore('profiles', { keyPath: 'id' });
+              }
+              if (!db.objectStoreNames.contains('meta')) {
+                db.createObjectStore('meta', { keyPath: 'key' });
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+          this.mode = 'IndexedDB';
+        } catch (err) {
+          this.mode = 'localStorage';
+          this.db = null;
+        }
+      },
+
+      async getAllProfiles() {
+        if (this.mode === 'IndexedDB' && this.db) {
+          try {
+            return await new Promise((resolve, reject) => {
+              const tx = this.db.transaction('profiles', 'readonly');
+              const store = tx.objectStore('profiles');
+              const req = store.getAll();
+              req.onsuccess = () => resolve(req.result || []);
+              req.onerror = () => reject(req.error);
+            });
+          } catch (e) {
+            // fallback
+          }
+        }
+        try {
+          const raw = localStorage.getItem('lunara_profiles');
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
+      },
+
+      async saveProfile(profile) {
+        if (this.mode === 'IndexedDB' && this.db) {
+          try {
+            await new Promise((resolve, reject) => {
+              const tx = this.db.transaction('profiles', 'readwrite');
+              tx.objectStore('profiles').put(profile);
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error);
+            });
+            return;
+          } catch (e) { /* fallback */ }
+        }
+        const list = await this.getAllProfiles();
+        const idx = list.findIndex(p => p.id === profile.id);
+        if (idx >= 0) list[idx] = profile; else list.push(profile);
+        localStorage.setItem('lunara_profiles', JSON.stringify(list));
+      },
+
+      async deleteProfile(id) {
+        if (this.mode === 'IndexedDB' && this.db) {
+          try {
+            await new Promise((resolve, reject) => {
+              const tx = this.db.transaction('profiles', 'readwrite');
+              tx.objectStore('profiles').delete(id);
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error);
+            });
+            return;
+          } catch (e) { /* fallback */ }
+        }
+        const list = (await this.getAllProfiles()).filter(p => p.id !== id);
+        localStorage.setItem('lunara_profiles', JSON.stringify(list));
+      },
+
+      async getMeta(key, defaultVal = null) {
+        if (this.mode === 'IndexedDB' && this.db) {
+          try {
+            const res = await new Promise((resolve, reject) => {
+              const tx = this.db.transaction('meta', 'readonly');
+              const req = tx.objectStore('meta').get(key);
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => reject(req.error);
+            });
+            return res ? res.value : defaultVal;
+          } catch (e) { /* fallback */ }
+        }
+        try {
+          const val = localStorage.getItem('lunara_meta_' + key);
+          return val !== null ? JSON.parse(val) : defaultVal;
+        } catch (e) {
+          return defaultVal;
+        }
+      },
+
+      async setMeta(key, value) {
+        if (this.mode === 'IndexedDB' && this.db) {
+          try {
+            await new Promise((resolve, reject) => {
+              const tx = this.db.transaction('meta', 'readwrite');
+              tx.objectStore('meta').put({ key, value });
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error);
+            });
+            return;
+          } catch (e) { /* fallback */ }
+        }
+        localStorage.setItem('lunara_meta_' + key, JSON.stringify(value));
+      }
+    };
+
+    /* =====================================================================
+     * 3. SCIENTIFIC CYCLE ENGINE (FIGO 2018, ACOG, Wilcox & Dunson Models)
+     * ===================================================================== */
+    const CycleEngine = {
+      /** Baseline daily conception probabilities relative to ovulation day O (Wilcox et al. 1995/2000 & Dunson et al. 1999) */
+      BASE_CONCEPTION: {
+        '-6': 0.01,
+        '-5': 0.10,
+        '-4': 0.16,
+        '-3': 0.14,
+        '-2': 0.27,
+        '-1': 0.31,
+        '0': 0.33,
+        '1': 0.02
+      },
+
+      /** Restrict numeric value between min and max */
+      clamp(val, min, max) {
+        return Math.min(max, Math.max(min, val));
+      },
+
+      /** Unnormalized Gaussian density helper */
+      gaussian(x, mean = 0, sd = 1) {
+        const z = (x - mean) / Math.max(0.001, sd);
+        return Math.exp(-0.5 * z * z);
+      },
+
+      /** Age-based fecundability adjustment multiplier (Dunson et al., 2002, Human Reproduction) */
+      getAgeAdjustment(age) {
+        if (age === null || age === undefined) return { factor: 1.0, label: 'Standar (usia belum diisi)' };
+        if (age <= 26) return { factor: 1.0, label: `Optimal (${age} thn)` };
+        if (age <= 29) return { factor: 0.90, label: `Tinggi (${age} thn)` };
+        if (age <= 34) return { factor: 0.80, label: `Sedang (${age} thn)` };
+        if (age <= 39) return { factor: 0.58, label: `Menurun alami (${age} thn)` };
+        return { factor: 0.35, label: `Lebih rendah (${age} thn)` };
+      },
+
+      /** Analyze full profile periods and return predictions, stats, and normality status */
+      analyze(profile) {
+        const defaultCycle = this.clamp(Number(profile.defaultCycleLength) || 28, 20, 45);
+        const luteal = this.clamp(Number(profile.lutealLength) || 14, 10, 17);
+        const age = DateUtil.getAge(profile.dob);
+        const ageAdj = this.getAgeAdjustment(age);
+
+        // FIGO 2018 & ACOG thresholds adapted by age
+        const normMin = (age !== null && age < 20) ? 21 : 24;
+        const normMax = (age !== null && age < 20) ? 45 : 38;
+        const varThreshold = (age !== null && age >= 26 && age <= 41) ? 7 : 9;
+
+        // Sort periods chronologically by HPHT (startDate)
+        const periods = [...(profile.periods || [])]
+          .filter(p => p && p.startDate)
+          .sort((a, b) => DateUtil.diffDays(a.startDate, b.startDate));
+
+        // Enrich each period with bleeding duration and cycle interval from previous HPHT
+        const cycleDetails = periods.map((p, idx) => {
+          const duration = p.endDate ? DateUtil.diffDays(p.endDate, p.startDate) : null;
+          const cycleLength = idx > 0 ? DateUtil.diffDays(p.startDate, periods[idx - 1].startDate) : null;
+          return { ...p, duration, cycleLength };
+        });
+
+        // Compute cycle lengths (optionally excluding extreme outliers >60 or <10 days)
+        const rawCycleLengths = cycleDetails
+          .map(p => p.cycleLength)
+          .filter(len => len !== null && len > 0);
+        const filteredCycleLengths = profile.excludeOutliers !== false
+          ? rawCycleLengths.filter(len => len >= 10 && len <= 60)
+          : rawCycleLengths;
+        const allCycleLengths = filteredCycleLengths.length ? filteredCycleLengths : rawCycleLengths;
+        const hasEnoughData = allCycleLengths.length >= 1;
+
+        const avgCycle = hasEnoughData
+          ? allCycleLengths.reduce((sum, v) => sum + v, 0) / allCycleLengths.length
+          : defaultCycle;
+        const roundedCycle = this.clamp(Math.round(avgCycle), 18, 60);
+
+        let medianCycle = defaultCycle;
+        if (allCycleLengths.length) {
+          const sorted = [...allCycleLengths].sort((a, b) => a - b);
+          const mid = Math.floor(sorted.length / 2);
+          medianCycle = sorted.length % 2 === 0
+            ? (sorted[mid - 1] + sorted[mid]) / 2
+            : sorted[mid];
+        }
+
+        const minCycle = hasEnoughData ? Math.min(...allCycleLengths) : defaultCycle;
+        const maxCycle = hasEnoughData ? Math.max(...allCycleLengths) : defaultCycle;
+        const rangeCycle = maxCycle - minCycle;
+
+        let stdDev = 2.2;
+        if (allCycleLengths.length >= 2) {
+          const variance = allCycleLengths.reduce((acc, v) => acc + Math.pow(v - avgCycle, 2), 0) / (allCycleLengths.length - 1);
+          stdDev = Math.sqrt(variance);
+        }
+        const sigma = allCycleLengths.length >= 2
+          ? this.clamp(Math.max(1.5, stdDev), 1.5, 5.5)
+          : 2.6;
+
+        // Average bleeding duration (fallback to 5 days when no endDate is filled)
+        const validDurations = cycleDetails
+          .map(p => p.duration)
+          .filter(d => d !== null && d >= 1 && d <= 20);
+        const avgDuration = validDurations.length
+          ? Math.round((validDurations.reduce((sum, v) => sum + v, 0) / validDurations.length) * 10) / 10
+          : 5;
+        const visualDuration = this.clamp(Math.round(avgDuration), 2, 10);
+
+        let normality = {
+          code: 'waiting',
+          label: 'Data Belum Cukup',
+          color: 'amber',
+          summary: 'Butuh data minimal 2 periode, silakan isi data periode sebelumnya atau menunggu siklus selanjutnya.',
+          advice: 'Sementara ini, prediksi menggunakan estimasi awal ' + defaultCycle + ' hari.'
+        };
+
+        if (hasEnoughData) {
+          const isShort = roundedCycle < normMin;
+          const isLong = roundedCycle > normMax;
+          const isIrregular = allCycleLengths.length >= 2 && rangeCycle > varThreshold;
+          const hasLongDuration = avgDuration > 8;
+
+          if (hasLongDuration) {
+            normality = {
+              code: 'long-duration',
+              label: 'Durasi Memanjang (>8 hari)',
+              color: 'amber',
+              summary: `Rata-rata lama haid Anda ${avgDuration} hari, melebihi batas normal FIGO (≤ 8 hari).`,
+              advice: 'Sebaiknya konsultasikan ke dokter kandungan atau bidan jika durasi memanjang terjadi berulang.'
+            };
+          } else if (isShort) {
+            normality = {
+              code: 'short',
+              label: 'Siklus Pendek / Polimenorea',
+              color: 'amber',
+              summary: `Rata-rata siklus ${Math.round(avgCycle)} hari, di bawah rentang normal ${normMin}–${normMax} hari.`,
+              advice: 'Siklus pendek sesekali bisa dipicu stres/kelelahan. Periksakan ke dokter jika berlangsung terus-menerus.'
+            };
+          } else if (isLong) {
+            normality = {
+              code: 'long',
+              label: 'Siklus Panjang / Oligomenorea',
+              color: 'amber',
+              summary: `Rata-rata siklus ${Math.round(avgCycle)} hari, melebihi rentang normal ${normMin}–${normMax} hari.`,
+              advice: 'Pantau gejala lain dan konsultasikan ke dokter jika siklus sering > 38 hari atau tidak teratur.'
+            };
+          } else if (isIrregular) {
+            normality = {
+              code: 'irregular',
+              label: 'Sedikit Tidak Teratur',
+              color: 'amber',
+              summary: `Variasi antar siklus Anda ${rangeCycle} hari (batas optimal ≤ ${varThreshold} hari).`,
+              advice: 'Prediksi masa subur diperluas menggunakan metode Ogino-Knaus agar lebih akurat.'
+            };
+          } else {
+            normality = {
+              code: 'normal',
+              label: 'Normal & Teratur',
+              color: 'teal',
+              summary: `Panjang siklus rata-rata ${Math.round(avgCycle)} hari (${minCycle}–${maxCycle} hari) & lama haid ${avgDuration} hari sesuai standar FIGO 2018.`,
+              advice: 'Pertahankan pola hidup sehat dan terus catat setiap periode untuk prediksi makin presisi.'
+            };
+          }
+        }
+
+        const latestPeriod = periods.length ? periods[periods.length - 1] : null;
+        const latestHPHT = latestPeriod ? DateUtil.parseLocalDate(latestPeriod.startDate) : DateUtil.today();
+        const today = DateUtil.today();
+        const cycleDay = DateUtil.diffDays(today, latestHPHT) + 1;
+
+        const nextPeriodStart = DateUtil.addDays(latestHPHT, roundedCycle);
+        const daysToNext = DateUtil.diffDays(nextPeriodStart, today);
+        const isLate = daysToNext < 0;
+        const lateDays = isLate ? Math.abs(daysToNext) : 0;
+
+        // Predicted ovulation & fertile window
+        const predictedOvulation = DateUtil.addDays(nextPeriodStart, -luteal);
+        let fertileStart = DateUtil.addDays(predictedOvulation, -5);
+        let fertileEnd = DateUtil.addDays(predictedOvulation, 1);
+        const isExtendedFertile = hasEnoughData && rangeCycle > 7;
+        if (isExtendedFertile) {
+          const oginoStart = DateUtil.addDays(latestHPHT, Math.max(visualDuration, minCycle - 18));
+          const oginoEnd = DateUtil.addDays(latestHPHT, maxCycle - 11);
+          if (oginoStart < fertileStart) fertileStart = oginoStart;
+          if (oginoEnd > fertileEnd) fertileEnd = oginoEnd;
+        }
+
+        return {
+          periods: cycleDetails,
+          latestPeriod,
+          latestHPHT,
+          today,
+          age,
+          ageAdj,
+          luteal,
+          defaultCycle,
+          normMin,
+          normMax,
+          varThreshold,
+          hasEnoughData,
+          avgCycle: Math.round(avgCycle * 10) / 10,
+          roundedCycle,
+          medianCycle: Math.round(medianCycle * 10) / 10,
+          minCycle,
+          maxCycle,
+          rangeCycle,
+          stdDev: Math.round(stdDev * 100) / 100,
+          sigma,
+          avgDuration,
+          visualDuration,
+          normality,
+          cycleDay,
+          nextPeriodStart,
+          daysToNext,
+          isLate,
+          lateDays,
+          predictedOvulation,
+          fertileStart,
+          fertileEnd,
+          isExtendedFertile,
+          allCycleLengths
+        };
+      },
+
+      /** Compute pregnancy probability (0–100) for a given date relative to predicted ovulation using Gaussian convolution */
+      getConceptionProb(targetDate, analysis) {
+        const dDate = DateUtil.parseLocalDate(targetDate);
+        // Find nearest cycle ovulation projection around targetDate
+        const cycleLen = analysis.roundedCycle;
+        const hpht = analysis.latestHPHT;
+        const daysFromLatest = DateUtil.diffDays(dDate, hpht);
+
+        // Determine cycle index (0 = current, negative = historical projected, positive = future)
+        let cycleIdx = Math.floor(daysFromLatest / cycleLen);
+        if (daysFromLatest < 0) cycleIdx = Math.floor(daysFromLatest / cycleLen);
+
+        const cStart = DateUtil.addDays(hpht, cycleIdx * cycleLen);
+        const cNext = DateUtil.addDays(cStart, cycleLen);
+        const ovDay = DateUtil.addDays(cNext, -analysis.luteal);
+        const relDay = DateUtil.diffDays(dDate, ovDay); // day - O
+
+        // Convolution: P(conception on day X) = sum over shifts k of P(base | X - k) * P(ovulation shift = k)
+        let prob = 0;
+        const sigma = analysis.sigma;
+        const sigmaTail = 5.5;
+        let weightSum = 0;
+
+        for (let k = -16; k <= 16; k++) {
+          const w = 0.92 * this.gaussian(k, 0, sigma) + 0.08 * this.gaussian(k, 0, sigmaTail);
+          weightSum += w;
+          const shiftedRel = relDay - k;
+          const base = this.BASE_CONCEPTION[String(shiftedRel)] || 0;
+          prob += base * w;
+        }
+        if (weightSum > 0) prob = prob / weightSum;
+
+        // Apply optional age multiplier (Dunson et al., 2002)
+        prob = prob * analysis.ageAdj.factor;
+
+        // Realistic floor: never claim literal 0%
+        const pct = this.clamp(prob * 100, 0.5, 34);
+        return Math.round(pct * 10) / 10;
+      },
+
+      /** Get complete day metadata for calendar & detail views */
+      getDayInfo(date, analysis) {
+        const dDate = DateUtil.parseLocalDate(date);
+        const iso = DateUtil.toISO(dDate);
+        const prob = this.getConceptionProb(dDate, analysis);
+
+        // Check if date falls within a recorded period
+        let isRecordedPeriod = false;
+        let recordedPeriodObj = null;
+        for (const p of analysis.periods) {
+          const s = DateUtil.parseLocalDate(p.startDate);
+          const e = p.endDate ? DateUtil.addDays(DateUtil.parseLocalDate(p.endDate), -1) : DateUtil.addDays(s, analysis.visualDuration - 1);
+          if (dDate >= s && dDate <= e) {
+            isRecordedPeriod = true;
+            recordedPeriodObj = p;
+            break;
+          }
+        }
+
+        // Cycle day relative to latest HPHT projection
+        const diffFromHPHT = DateUtil.diffDays(dDate, analysis.latestHPHT);
+        const cycleLen = analysis.roundedCycle;
+        const cycleIdx = Math.floor(diffFromHPHT / cycleLen);
+        const localCycleDay = ((diffFromHPHT % cycleLen) + cycleLen) % cycleLen + 1;
+
+        const cStart = DateUtil.addDays(analysis.latestHPHT, cycleIdx * cycleLen);
+        const cNext = DateUtil.addDays(cStart, cycleLen);
+        const cOv = DateUtil.addDays(cNext, -analysis.luteal);
+        const cFertStart = DateUtil.addDays(cOv, -5);
+        const cFertEnd = DateUtil.addDays(cOv, 1);
+
+        const isPredictedPeriod = !isRecordedPeriod && diffFromHPHT >= cycleLen && localCycleDay <= analysis.visualDuration;
+        const isOvulation = DateUtil.diffDays(dDate, cOv) === 0 && !isRecordedPeriod;
+        const isFertile = !isRecordedPeriod && !isPredictedPeriod && (dDate >= cFertStart && dDate <= cFertEnd);
+
+        // Phase & Dominant Hormone
+        let phase = 'Folikular';
+        let phaseColor = 'teal';
+        let hormone = 'Estrogen mulai meningkat';
+        if (isRecordedPeriod || isPredictedPeriod) {
+          phase = isRecordedPeriod ? 'Haid' : 'Prediksi Haid';
+          phaseColor = 'rose';
+          hormone = 'Estrogen & Progesteron rendah';
+        } else if (isOvulation) {
+          phase = 'Hari Ovulasi';
+          phaseColor = 'violet';
+          hormone = 'Puncak LH & Estrogen';
+        } else if (isFertile) {
+          phase = 'Masa Subur';
+          phaseColor = 'green';
+          hormone = 'Estrogen tinggi, LH naik';
+        } else if (dDate > cFertEnd) {
+          phase = 'Luteal (Pra-Haid)';
+          phaseColor = 'amber';
+          hormone = 'Progesteron dominan';
+        }
+
+        // Probability Category
+        let probCategory = { label: 'Sangat Rendah', color: 'teal', bg: 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300' };
+        if (prob >= 20) {
+          probCategory = { label: 'Tinggi / Puncak Subur', color: 'rose', bg: 'bg-rose-100 text-rose-800 dark:bg-rose-900/35 dark:text-rose-300' };
+        } else if (prob >= 10) {
+          probCategory = { label: 'Sedang', color: 'amber', bg: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300' };
+        } else if (prob >= 2) {
+          probCategory = { label: 'Rendah', color: 'sky', bg: 'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300' };
+        }
+
+        return {
+          iso,
+          date: dDate,
+          cycleDay: localCycleDay,
+          isRecordedPeriod,
+          recordedPeriodObj,
+          isPredictedPeriod,
+          isOvulation,
+          isFertile,
+          phase,
+          phaseColor,
+          hormone,
+          prob,
+          probCategory
+        };
+      }
+    };
+
+    /* =====================================================================
+     * 4. APPLICATION STATE & ACTIONS
+     * ===================================================================== */
+    const App = {
+      profiles: [],
+      activeProfileId: null,
+      activeTab: 'home',
+      calYear: DateUtil.today().getFullYear(),
+      calMonth: DateUtil.today().getMonth(),
+      selectedCalDate: DateUtil.toISO(DateUtil.today()),
+      pendingImportData: null,
+      charts: { prob: null, history: null },
+
+      async init() {
+        // Initialize Dark Mode
+        const savedTheme = localStorage.getItem('lunara_theme');
+        if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+        }
+        PWA.init();
+
+        await StorageDB.init();
+        this.profiles = await StorageDB.getAllProfiles();
+        this.activeProfileId = await StorageDB.getMeta('activeProfileId', null);
+
+        if (this.profiles.length && !this.profiles.find(p => p.id === this.activeProfileId)) {
+          this.activeProfileId = this.profiles[0].id;
+          await StorageDB.setMeta('activeProfileId', this.activeProfileId);
+        }
+
+        // Bind static form listeners
+        document.getElementById('onboarding-form').addEventListener('submit', (e) => this.handleOnboardingSubmit(e));
+        document.getElementById('period-form').addEventListener('submit', (e) => this.handlePeriodSubmit(e));
+        document.getElementById('add-profile-form').addEventListener('submit', (e) => this.handleAddProfileSubmit(e));
+
+        // Pre-fill default HPHT date on onboarding
+        document.getElementById('ob-hpht').value = DateUtil.toISO(DateUtil.addDays(DateUtil.today(), -10));
+        document.getElementById('ob-clean').value = DateUtil.toISO(DateUtil.addDays(DateUtil.today(), -4));
+
+        // Close dropdown on outside click
+        document.addEventListener('click', (e) => {
+          const wrap = document.getElementById('profile-switcher-wrap');
+          if (wrap && !wrap.contains(e.target)) UI.closeProfileDropdown();
+        });
+
+        this.render();
+      },
+
+      getActiveProfile() {
+        return this.profiles.find(p => p.id === this.activeProfileId) || null;
+      },
+
+      async handleOnboardingSubmit(e) {
+        e.preventDefault();
+        const name = document.getElementById('ob-name').value.trim();
+        const hpht = document.getElementById('ob-hpht').value;
+        const clean = document.getElementById('ob-clean').value || null;
+        const dob = document.getElementById('ob-dob').value || null;
+        const defaultCycle = Number(document.getElementById('ob-cycle').value) || 28;
+        const luteal = Number(document.getElementById('ob-luteal').value) || 14;
+        const goal = document.getElementById('ob-goal').value;
+
+        if (!name || !hpht) return;
+        if (clean && DateUtil.diffDays(clean, hpht) <= 0) {
+          UI.toast('Tanggal suci harus setelah tanggal mulai haid (HPHT).', 'error');
+          return;
+        }
+
+        const profile = {
+          id: 'p_' + Date.now(),
+          name,
+          dob,
+          defaultCycleLength: defaultCycle,
+          lutealLength: luteal,
+          goal,
+          excludeOutliers: true,
+          createdAt: new Date().toISOString(),
+          periods: [{
+            id: 'per_' + Date.now(),
+            startDate: hpht,
+            endDate: clean,
+            flow: 'sedang',
+            notes: ''
+          }]
+        };
+
+        await StorageDB.saveProfile(profile);
+        this.profiles.push(profile);
+        this.activeProfileId = profile.id;
+        await StorageDB.setMeta('activeProfileId', profile.id);
+        UI.toast(`Selamat datang, ${name}! Profil berhasil dibuat.`);
+        this.render();
+      },
+
+      async loadDemoProfile() {
+        const today = DateUtil.today();
+        const makePer = (daysAgoStart, durationDays, flow, notes) => ({
+          id: 'demo_' + Math.random().toString(36).slice(2, 8),
+          startDate: DateUtil.toISO(DateUtil.addDays(today, -daysAgoStart)),
+          endDate: durationDays ? DateUtil.toISO(DateUtil.addDays(today, -daysAgoStart + durationDays)) : null,
+          flow,
+          notes
+        });
+
+        const demo = {
+          id: 'p_demo_' + Date.now(),
+          name: 'Siti (Demo)',
+          dob: '1997-05-14',
+          defaultCycleLength: 28,
+          lutealLength: 14,
+          goal: 'promil',
+          excludeOutliers: true,
+          createdAt: new Date().toISOString(),
+          periods: [
+            makePer(124, 6, 'sedang', 'Siklus normal, kram ringan hari ke-1'),
+            makePer(96, 5, 'ringan', 'Lebih singkat dari biasanya'),
+            makePer(67, 6, 'deras', 'Hari ke-2 cukup deras'),
+            makePer(39, 6, 'sedang', 'Lancar tanpa keluhan berarti'),
+            makePer(11, 6, 'sedang', 'Periode terakhir tercatat')
+          ]
+        };
+
+        await StorageDB.saveProfile(demo);
+        this.profiles.push(demo);
+        this.activeProfileId = demo.id;
+        await StorageDB.setMeta('activeProfileId', demo.id);
+        UI.toast('Profil demo "Siti (Demo)" siap dijelajahi!');
+        this.render();
+      },
+
+      async switchProfile(id) {
+        this.activeProfileId = id;
+        await StorageDB.setMeta('activeProfileId', id);
+        UI.closeProfileDropdown();
+        UI.toast('Profil aktif berhasil diganti.');
+        this.render();
+      },
+
+      async handleAddProfileSubmit(e) {
+        e.preventDefault();
+        const name = document.getElementById('ap-name').value.trim();
+        const hpht = document.getElementById('ap-hpht').value;
+        const clean = document.getElementById('ap-clean').value || null;
+        const dob = document.getElementById('ap-dob').value || null;
+        if (!name || !hpht) return;
+        if (clean && DateUtil.diffDays(clean, hpht) <= 0) {
+          UI.toast('Tanggal suci harus setelah tanggal mulai haid.', 'error');
+          return;
+        }
+        const profile = {
+          id: 'p_' + Date.now(),
+          name,
+          dob,
+          defaultCycleLength: 28,
+          lutealLength: 14,
+          goal: 'monitor',
+          excludeOutliers: true,
+          createdAt: new Date().toISOString(),
+          periods: [{ id: 'per_' + Date.now(), startDate: hpht, endDate: clean, flow: 'sedang', notes: '' }]
+        };
+        await StorageDB.saveProfile(profile);
+        this.profiles.push(profile);
+        this.activeProfileId = profile.id;
+        await StorageDB.setMeta('activeProfileId', profile.id);
+        UI.closeAddProfileModal();
+        e.target.reset();
+        UI.toast(`Profil "${name}" berhasil ditambahkan!`);
+        this.render();
+      },
+
+      async handlePeriodSubmit(e) {
+        e.preventDefault();
+        const profile = this.getActiveProfile();
+        if (!profile) return;
+
+        const id = document.getElementById('pm-id').value;
+        const startDate = document.getElementById('pm-start').value;
+        const endDate = document.getElementById('pm-end').value || null;
+        const flow = document.getElementById('pm-flow').value;
+        const notes = document.getElementById('pm-notes').value.trim();
+
+        if (!startDate) return;
+        if (endDate && DateUtil.diffDays(endDate, startDate) <= 0) {
+          UI.toast('Tanggal suci harus setelah tanggal mulai haid (HPHT).', 'error');
+          return;
+        }
+
+        if (id) {
+          const idx = profile.periods.findIndex(p => p.id === id);
+          if (idx >= 0) profile.periods[idx] = { ...profile.periods[idx], startDate, endDate, flow, notes };
+          UI.toast('Perubahan periode berhasil disimpan. Status siklus diperbarui!');
+        } else {
+          // Check duplicate startDate
+          const duplicate = profile.periods.find(p => p.startDate === startDate);
+          if (duplicate) {
+            UI.toast('Tanggal mulai haid tersebut sudah tercatat. Gunakan tombol Edit pada riwayat di atas.', 'error');
+            return;
+          }
+          profile.periods.push({ id: 'per_' + Date.now(), startDate, endDate, flow, notes });
+          UI.toast('Periode berhasil ditambahkan. Status normalitas siklus diperbarui!');
+        }
+
+        await StorageDB.saveProfile(profile);
+        UI.closePeriodModal();
+        this.render();
+      },
+
+      deletePeriod(periodId) {
+        UI.confirm('Hapus Catatan Periode', 'Catatan periode ini akan dihapus dari riwayat profil aktif.', async () => {
+          const profile = this.getActiveProfile();
+          if (!profile) return;
+          profile.periods = profile.periods.filter(p => p.id !== periodId);
+          await StorageDB.saveProfile(profile);
+          UI.toast('Catatan periode dihapus.');
+          // If period modal is open, refresh its preview too
+          if (!document.getElementById('period-modal').classList.contains('hidden')) {
+            if (document.getElementById('pm-id').value === periodId) {
+              UI.switchPeriodModalToAddMode();
+            }
+            UI.renderPeriodModalHistory();
+          }
+          this.render();
+        });
+      },
+
+      deleteProfile(profileId) {
+        const target = this.profiles.find(p => p.id === profileId);
+        if (!target) return;
+        UI.confirm('Hapus Profil', `Hapus profil "${target.name}" beserta seluruh riwayat haidnya? Tindakan ini tidak dapat dibatalkan.`, async () => {
+          await StorageDB.deleteProfile(profileId);
+          this.profiles = this.profiles.filter(p => p.id !== profileId);
+          if (this.activeProfileId === profileId) {
+            this.activeProfileId = this.profiles.length ? this.profiles[0].id : null;
+            await StorageDB.setMeta('activeProfileId', this.activeProfileId);
+          }
+          UI.toast(`Profil "${target.name}" telah dihapus.`);
+          this.render();
+        });
+      },
+
+      async saveProfileSettings(e) {
+        e.preventDefault();
+        const profile = this.getActiveProfile();
+        if (!profile) return;
+        profile.name = document.getElementById('set-name').value.trim() || profile.name;
+        profile.dob = document.getElementById('set-dob').value || null;
+        profile.defaultCycleLength = CycleEngine.clamp(Number(document.getElementById('set-cycle').value) || 28, 20, 45);
+        profile.lutealLength = CycleEngine.clamp(Number(document.getElementById('set-luteal').value) || 14, 10, 17);
+        profile.goal = document.getElementById('set-goal').value;
+        profile.excludeOutliers = document.getElementById('set-outliers').checked;
+        await StorageDB.saveProfile(profile);
+        UI.toast('Pengaturan profil berhasil disimpan!');
+        this.render();
+      },
+
+      exportJSON() {
+        const payload = {
+          app: 'Lunara',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          profiles: this.profiles
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `lunara-backup-${DateUtil.toISO(DateUtil.today())}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        UI.toast('Backup JSON berhasil diunduh!');
+      },
+
+      triggerImportJSON(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = JSON.parse(e.target.result);
+            const list = Array.isArray(data) ? data : data.profiles;
+            if (!Array.isArray(list)) throw new Error('Format tidak valid');
+            this.pendingImportData = list;
+            document.getElementById('import-summary').textContent = `Ditemukan ${list.length} profil dalam file backup. Pilih metode impor:`;
+            document.getElementById('import-modal').classList.remove('hidden');
+          } catch (err) {
+            UI.toast('File JSON tidak valid atau rusak.', 'error');
+          }
+          event.target.value = '';
+        };
+        reader.readAsText(file);
+      },
+
+      async executeImport(mode) {
+        if (!this.pendingImportData) return;
+        if (mode === 'replace') {
+          for (const p of this.profiles) await StorageDB.deleteProfile(p.id);
+          this.profiles = [];
+        }
+        for (const p of this.pendingImportData) {
+          if (!p.id) p.id = 'p_' + Date.now() + Math.random().toString(36).slice(2, 5);
+          await StorageDB.saveProfile(p);
+          const idx = this.profiles.findIndex(x => x.id === p.id);
+          if (idx >= 0) this.profiles[idx] = p; else this.profiles.push(p);
+        }
+        if (!this.activeProfileId && this.profiles.length) {
+          this.activeProfileId = this.profiles[0].id;
+          await StorageDB.setMeta('activeProfileId', this.activeProfileId);
+        }
+        this.pendingImportData = null;
+        document.getElementById('import-modal').classList.add('hidden');
+        UI.toast('Backup JSON berhasil diimpor!');
+        this.render();
+      },
+
+      exportCSV() {
+        const profile = this.getActiveProfile();
+        if (!profile) return;
+        const analysis = CycleEngine.analyze(profile);
+        const rows = [['Profil', 'No', 'Tanggal Mulai (HPHT)', 'Tanggal Suci', 'Lama Haid (Hari)', 'Panjang Siklus (Hari)', 'Flow', 'Catatan']];
+        analysis.periods.forEach((p, i) => {
+          rows.push([
+            profile.name,
+            i + 1,
+            p.startDate,
+            p.endDate || 'Belum diisi',
+            p.duration ?? '-',
+            p.cycleLength ?? '-',
+            p.flow || 'sedang',
+            `"${(p.notes || '').replace(/"/g, '""')}"`
+          ]);
+        });
+        const csv = rows.map(r => r.join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `lunara-riwayat-${profile.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        UI.toast('File CSV medis berhasil diunduh!');
+      },
+
+      render() {
+        const ob = document.getElementById('onboarding-screen');
+        const shell = document.getElementById('app-shell');
+
+        if (!this.profiles.length) {
+          ob.classList.remove('hidden');
+          shell.classList.add('hidden');
+          lucide.createIcons();
+          return;
+        }
+
+        ob.classList.add('hidden');
+        shell.classList.remove('hidden');
+
+        const profile = this.getActiveProfile();
+        const analysis = CycleEngine.analyze(profile);
+
+        // Header profile info
+        document.getElementById('header-profile-name').textContent = profile.name;
+        document.getElementById('header-profile-avatar').textContent = profile.name.charAt(0).toUpperCase();
+        const ddList = document.getElementById('profile-dropdown-list');
+        ddList.innerHTML = this.profiles.map(p => `
+          <button onclick="App.switchProfile('${p.id}')" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-sm ${p.id === profile.id ? 'bg-rose-50 dark:bg-rose-900/25 text-rose-600 dark:text-pink-400 font-bold' : 'hover:bg-slate-50 dark:hover:bg-[#2a1c31] font-medium'} transition">
+            <span class="truncate">${UI.escapeHtml(p.name)}</span>
+            ${p.id === profile.id ? '<i data-lucide="check" class="w-4 h-4 shrink-0"></i>' : ''}
+          </button>
+        `).join('');
+
+        // Update nav active states
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const active = btn.dataset.nav === this.activeTab;
+          btn.className = `nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition ${active ? 'bg-white dark:bg-[#2d1e34] text-rose-600 dark:text-pink-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-rose-500'}`;
+        });
+        document.querySelectorAll('.mnav-btn').forEach(btn => {
+          const active = btn.dataset.mnav === this.activeTab;
+          btn.className = `mnav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active ? 'text-rose-600 dark:text-pink-400' : 'text-slate-400 dark:text-slate-500'}`;
+        });
+
+        // Show active tab
+        ['home', 'calendar', 'fertility', 'history', 'profile'].forEach(t => {
+          document.getElementById('tab-' + t).classList.toggle('hidden', t !== this.activeTab);
+        });
+
+        if (this.activeTab === 'home') UI.renderHome(profile, analysis);
+        else if (this.activeTab === 'calendar') UI.renderCalendar(profile, analysis);
+        else if (this.activeTab === 'fertility') UI.renderFertility(profile, analysis);
+        else if (this.activeTab === 'history') UI.renderHistory(profile, analysis);
+        else if (this.activeTab === 'profile') UI.renderProfile(profile, analysis);
+
+        PWA.updateUI();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+    };
+
+    /* =====================================================================
+     * 5. UI RENDERERS & MODALS
+     * ===================================================================== */
+    const UI = {
+      pmShowFullHistory: false,
+      pmContextNote: '',
+      showRingLabels: true,
+
+      /** Toggle visibility of callout lines & date labels on the Home cycle ring */
+      toggleRingLabels() {
+        this.showRingLabels = !this.showRingLabels;
+        App.render();
+      },
+
+      /** Safely escape user text for HTML insertion */
+      escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      },
+
+      /** Toggle between light and dark themes and persist preference */
+      toggleDarkMode() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('lunara_theme', isDark ? 'dark' : 'light');
+        PWA.syncThemeColor();
+        if (App.activeTab === 'fertility' && App.getActiveProfile()) {
+          App.render();
+        }
+        lucide.createIcons();
+      },
+
+      /** Switch active dashboard tab */
+      switchTab(tab) {
+        App.activeTab = tab;
+        App.render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+
+      toggleProfileDropdown() {
+        const dd = document.getElementById('profile-dropdown');
+        if (dd) dd.classList.toggle('hidden');
+      },
+
+      closeProfileDropdown() {
+        const dd = document.getElementById('profile-dropdown');
+        if (dd) dd.classList.add('hidden');
+      },
+
+      /** Show non-blocking floating toast notification */
+      toast(msg, type = 'success') {
+        const wrap = document.getElementById('toast-container');
+        if (!wrap) return;
+        const el = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-rose-600 text-white border-rose-500'
+          : 'bg-white dark:bg-[#1E1423] text-slate-800 dark:text-slate-100 border-rose-200 dark:border-[#382540]';
+        const iconName = type === 'error' ? 'alert-circle' : 'check-circle-2';
+        const iconColor = type === 'error' ? 'text-white' : 'text-teal-500';
+        el.className = `pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-2xl border shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 opacity-0 translate-y-2 ${colors}`;
+        el.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0 mt-0.5 ${iconColor}"></i><span class="flex-1">${this.escapeHtml(msg)}</span>`;
+        wrap.appendChild(el);
+        lucide.createIcons();
+        requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));
+        setTimeout(() => {
+          el.classList.add('opacity-0', '-translate-y-2');
+          setTimeout(() => el.remove(), 300);
+        }, 3200);
+      },
+
+      /** Custom confirmation modal (replaces native confirm()) */
+      confirm(title, message, onConfirm) {
+        const modal = document.getElementById('confirm-modal');
+        if (!modal) {
+          if (typeof onConfirm === 'function') onConfirm();
+          return;
+        }
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        const okBtn = document.getElementById('confirm-ok-btn');
+        const cancelBtn = document.getElementById('confirm-cancel-btn');
+        const close = () => modal.classList.add('hidden');
+        okBtn.onclick = async () => {
+          close();
+          if (typeof onConfirm === 'function') await onConfirm();
+        };
+        cancelBtn.onclick = close;
+        modal.classList.remove('hidden');
+        lucide.createIcons();
+      },
+
+      openPeriodModal(editPeriod = null, prefillStart = null, prefillEnd = null, contextNote = '') {
+        this.pmShowFullHistory = false;
+        this.pmContextNote = contextNote || '';
+
+        const form = document.getElementById('period-form');
+        form.reset();
+
+        // Populate context banner if provided (e.g., from "+ Isi Data Haid Sebelumnya")
+        const banner = document.getElementById('pm-context-banner');
+        const bannerText = document.getElementById('pm-context-banner-text');
+        if (this.pmContextNote) {
+          bannerText.textContent = this.pmContextNote;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        if (editPeriod) {
+          this.applyPeriodModalEditMode(editPeriod);
+        } else {
+          this.switchPeriodModalToAddMode(prefillStart, prefillEnd);
+        }
+
+        this.renderPeriodModalHistory();
+        document.getElementById('period-modal').classList.remove('hidden');
+        lucide.createIcons();
+
+        // Focus HPHT input smoothly when opened via "+ Isi Data Haid Sebelumnya"
+        if (this.pmContextNote && !editPeriod) {
+          setTimeout(() => {
+            const startInput = document.getElementById('pm-start');
+            if (startInput) {
+              startInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              startInput.focus();
+            }
+          }, 120);
+        }
+      },
+
+      switchPeriodModalToAddMode(prefillStart = null, prefillEnd = null) {
+        document.getElementById('pm-id').value = '';
+        document.getElementById('pm-start').value = prefillStart || '';
+        document.getElementById('pm-end').value = prefillEnd || '';
+        document.getElementById('pm-flow').value = 'sedang';
+        document.getElementById('pm-notes').value = '';
+
+        const bar = document.getElementById('pm-mode-bar');
+        bar.className = 'rounded-2xl border p-3 flex flex-wrap items-center justify-between gap-2 transition-colors bg-emerald-50/70 border-emerald-200 dark:bg-emerald-900/15 dark:border-emerald-800/40';
+        document.getElementById('pm-mode-title').textContent = '+ Tambah Periode Baru';
+        const badge = document.getElementById('pm-mode-badge');
+        badge.textContent = 'Mode Tambah';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300';
+        document.getElementById('pm-mode-subtitle').textContent = 'Bisa diisi tanggal haid terbaru maupun periode bulan-bulan sebelumnya. Sistem otomatis mengurutkan kronologis.';
+        document.getElementById('pm-cancel-edit-btn').classList.add('hidden');
+        document.getElementById('pm-submit-btn').textContent = 'Simpan Periode Baru';
+
+        // Helper hint if profile has 1 period recorded
+        const profile = App.getActiveProfile();
+        const helperEl = document.getElementById('pm-start-helper');
+        if (profile && profile.periods && profile.periods.length === 1) {
+          const onlyP = profile.periods[0];
+          const estPrev = DateUtil.addDays(onlyP.startDate, -(profile.defaultCycleLength || 28));
+          helperEl.innerHTML = `<i data-lucide="sparkles" class="w-3 h-3"></i> Perkiraan periode sebelumnya: sekitar <strong>${DateUtil.formatID(estPrev, true)}</strong> (~${profile.defaultCycleLength || 28} hari sebelum HPHT terbaru).`;
+          helperEl.classList.remove('hidden');
+        } else {
+          helperEl.classList.add('hidden');
+        }
+        lucide.createIcons();
+      },
+
+      applyPeriodModalEditMode(period) {
+        document.getElementById('pm-id').value = period.id;
+        document.getElementById('pm-start').value = period.startDate;
+        document.getElementById('pm-end').value = period.endDate || '';
+        document.getElementById('pm-flow').value = period.flow || 'sedang';
+        document.getElementById('pm-notes').value = period.notes || '';
+        document.getElementById('pm-context-banner').classList.add('hidden');
+        document.getElementById('pm-start-helper').classList.add('hidden');
+
+        const bar = document.getElementById('pm-mode-bar');
+        bar.className = 'rounded-2xl border p-3 flex flex-wrap items-center justify-between gap-2 transition-colors bg-amber-50/80 border-amber-300 dark:bg-amber-900/20 dark:border-amber-700/50';
+        document.getElementById('pm-mode-title').textContent = 'Edit Periode Terpilih';
+        const badge = document.getElementById('pm-mode-badge');
+        badge.textContent = 'Mode Edit';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200';
+        document.getElementById('pm-mode-subtitle').textContent = `Sedang mengubah catatan periode mulai ${DateUtil.formatID(period.startDate, true)}.`;
+        document.getElementById('pm-cancel-edit-btn').classList.remove('hidden');
+        document.getElementById('pm-submit-btn').textContent = 'Simpan Perubahan';
+
+        setTimeout(() => {
+          bar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 80);
+        lucide.createIcons();
+      },
+
+      editPeriodFromModal(periodId) {
+        const profile = App.getActiveProfile();
+        if (!profile) return;
+        const p = profile.periods.find(x => x.id === periodId);
+        if (p) this.applyPeriodModalEditMode(p);
+      },
+
+      togglePeriodModalFullHistory() {
+        this.pmShowFullHistory = !this.pmShowFullHistory;
+        this.renderPeriodModalHistory();
+        lucide.createIcons();
+      },
+
+      renderPeriodModalHistory() {
+        const profile = App.getActiveProfile();
+        if (!profile) return;
+        const a = CycleEngine.analyze(profile);
+        const listRev = [...a.periods].reverse(); // newest first
+        const countEl = document.getElementById('pm-history-count');
+        const toggleBtn = document.getElementById('pm-toggle-full-btn');
+        const previewEl = document.getElementById('pm-history-preview');
+
+        countEl.textContent = `${listRev.length} Periode`;
+
+        if (listRev.length === 0) {
+          toggleBtn.classList.add('hidden');
+          previewEl.innerHTML = `
+            <div class="p-3 rounded-xl border border-dashed border-rose-200 dark:border-[#382540] text-center text-xs text-slate-500 dark:text-slate-400">
+              Belum ada riwayat tersimpan. Mulai dengan mengisi HPHT di bawah.
+            </div>`;
+          return;
+        }
+
+        toggleBtn.classList.remove('hidden');
+        toggleBtn.innerHTML = this.pmShowFullHistory
+          ? `<span>Kembali ke Ringkasan</span><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>`
+          : `<span>Lihat Data Lengkap</span><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>`;
+
+        const renderMiniCard = (p, idx) => {
+          const isNewest = idx === 0;
+          const badgeLabel = isNewest ? 'Terbaru' : (idx === 1 ? 'Sebelumnya' : `Ke-${idx + 1}`);
+          const badgeClass = isNewest
+            ? 'bg-rose-500 text-white'
+            : 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300';
+          const cardBg = isNewest
+            ? 'bg-white dark:bg-[#1E1423] border-rose-200 dark:border-rose-500/35'
+            : 'bg-white/80 dark:bg-[#1E1423]/70 border-rose-100 dark:border-[#382540]';
+          return `
+            <div class="p-2.5 sm:p-3 rounded-xl border ${cardBg} flex items-center justify-between gap-2">
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${badgeLabel}</span>
+                  <span class="text-xs font-bold text-slate-800 dark:text-slate-100">${DateUtil.formatID(p.startDate, true)}</span>
+                  <span class="text-[11px] text-slate-400">→</span>
+                  <span class="text-[11px] font-medium ${p.endDate ? 'text-teal-700 dark:text-teal-300' : 'text-slate-400 italic'}">${p.endDate ? DateUtil.formatID(p.endDate, true) : 'Suci belum diisi'}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  <span>Durasi: ${p.duration !== null ? p.duration + ' hr' : 'Berjalan'}</span>
+                  ${p.cycleLength !== null ? `<span>• Siklus: <strong class="text-purple-600 dark:text-purple-300">${p.cycleLength} hr</strong></span>` : ''}
+                  ${this.pmShowFullHistory && p.notes ? `<span class="truncate max-w-[200px] italic">• "${this.escapeHtml(p.notes)}"</span>` : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="UI.editPeriodFromModal('${p.id}')" title="Edit periode ini" class="p-1.5 rounded-lg border border-slate-200 dark:border-[#382540] hover:bg-amber-50 dark:hover:bg-amber-900/20 text-slate-600 dark:text-slate-300 transition">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="App.deletePeriod('${p.id}')" title="Hapus periode ini" class="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/40 hover:bg-rose-50 dark:hover:bg-rose-900/20 text-rose-500 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>`;
+        };
+
+        if (this.pmShowFullHistory) {
+          previewEl.innerHTML = `
+            <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
+              ${listRev.map((p, i) => renderMiniCard(p, i)).join('')}
+            </div>
+            <div class="pt-1 flex justify-end">
+              <button type="button" onclick="UI.closePeriodModal(); UI.switchTab('history');" class="text-[11px] font-semibold text-rose-600 dark:text-pink-400 hover:underline flex items-center gap-1">
+                Buka di Halaman Riwayat <i data-lucide="arrow-right" class="w-3 h-3"></i>
+              </button>
+            </div>`;
+        } else {
+          let html = renderMiniCard(listRev[0], 0);
+          if (listRev.length >= 2) {
+            html += renderMiniCard(listRev[1], 1);
+          } else {
+            html += `
+              <div class="p-2.5 rounded-xl border border-dashed border-amber-300 dark:border-amber-700/40 bg-amber-50/50 dark:bg-amber-900/10 text-[11px] text-amber-800 dark:text-amber-200">
+                Belum ada data periode sebelumnya — lengkapi melalui formulir di bawah agar panjang siklus &amp; normalitas dapat dihitung.
+              </div>`;
+          }
+          previewEl.innerHTML = html;
+        }
+      },
+
+      closePeriodModal() {
+        document.getElementById('period-modal').classList.add('hidden');
+      },
+
+      openAddProfileModal() {
+        document.getElementById('ap-hpht').value = DateUtil.toISO(DateUtil.addDays(DateUtil.today(), -10));
+        document.getElementById('add-profile-modal').classList.remove('hidden');
+      },
+      closeAddProfileModal() {
+        document.getElementById('add-profile-modal').classList.add('hidden');
+      },
+
+      /* -------------------- RENDER: BERANDA -------------------- */
+      renderHome(profile, a) {
+        const todayInfo = CycleEngine.getDayInfo(a.today, a);
+        const lastP = a.latestPeriod;
+        const lastDur = lastP && lastP.endDate ? DateUtil.diffDays(lastP.endDate, lastP.startDate) : null;
+
+        // SVG Circular Ring calculations (expanded viewBox for all 7 external callout lines)
+        const vbW = 460, vbH = 304, cx = 230, cy = 152, r = 62, sw = 11, cap = sw / 2, circ = 2 * Math.PI * r;
+        const cycleLen = a.roundedCycle;
+        const displayDur = lastDur !== null ? Math.max(1, Math.min(lastDur, Math.round(cycleLen * 0.45))) : a.visualDuration;
+        const pLenRatio = Math.min(0.45, Math.max(1, displayDur) / cycleLen);
+        const cleanDate = lastP && lastP.endDate ? DateUtil.parseLocalDate(lastP.endDate) : DateUtil.addDays(a.latestHPHT, a.visualDuration);
+
+        // Separate Prediksi Haid (near 12:00 left) and Today cleanly even when late
+        const nextPeriodRatio = a.isLate ? 0.910 : 0.964;
+        const dayRatio = a.isLate
+          ? 0.958
+          : Math.min(0.920, Math.max(0.036, (a.cycleDay - 0.5) / cycleLen));
+
+        // Fertile window & ovulation ratios aligned directly with CycleEngine.analyze dates
+        const fertStartDiff = Math.max(displayDur, DateUtil.diffDays(a.fertileStart, a.latestHPHT));
+        const fertEndDiffInclusive = Math.max(fertStartDiff, DateUtil.diffDays(a.fertileEnd, a.latestHPHT));
+        const fertStartRatio = Math.min(nextPeriodRatio - 0.08, Math.max(pLenRatio, fertStartDiff / cycleLen));
+        const fertEndRatio = Math.min(nextPeriodRatio - 0.045, Math.max(fertStartRatio + 0.015, (fertEndDiffInclusive + 1) / cycleLen));
+        const fertLenRatio = Math.max(0, fertEndRatio - fertStartRatio);
+
+        const ovDiff = Math.max(1, cycleLen - a.luteal);
+        const rawOvRatio = (ovDiff + 0.5) / cycleLen;
+        const ovRatio = (fertEndRatio - fertStartRatio >= 0.04)
+          ? Math.max(fertStartRatio + 0.018, Math.min(fertEndRatio - 0.018, rawOvRatio))
+          : (fertStartRatio + fertEndRatio) / 2;
+
+        // Compensate dash length for round caps so visual arcs end strictly on exact day boundaries
+        const pLenPx = circ * pLenRatio;
+        const pDash = pLenPx > sw ? pLenPx - sw : 0.01;
+        const pOffset = pLenPx > sw ? -cap : -(pLenPx / 2);
+
+        const fStartPx = circ * fertStartRatio;
+        const fLenPx = circ * fertLenRatio;
+        const fDash = fLenPx > sw ? fLenPx - sw : 0.01;
+        const fOffset = fLenPx > sw ? -(fStartPx + cap) : -(fStartPx + fLenPx / 2);
+
+        const ptAt = (ratio, radExtra = 0) => {
+          const ang = (ratio * 2 * Math.PI) - Math.PI / 2;
+          return { x: cx + (r + radExtra) * Math.cos(ang), y: cy + (r + radExtra) * Math.sin(ang), cos: Math.cos(ang), sin: Math.sin(ang) };
+        };
+
+        const hphtPt = ptAt(0);
+        const cleanPt = ptAt(pLenRatio);
+        const fertStartPt = ptAt(fertStartRatio);
+        const ovPt = ptAt(ovRatio);
+        const fertEndPt = ptAt(fertEndRatio);
+        const nextPeriodPt = ptAt(nextPeriodRatio);
+        const dotPt = ptAt(dayRatio);
+
+        // Format full Indonesian day + month label (e.g., "20 Desember")
+        const fmtRingDate = (d) => `${d.getDate()} ${DateUtil.MONTHS_ID[d.getMonth()]}`;
+
+        // All 7 callout items (green for fertile window boundaries, violet for peak ovulation, dashed rose for prediction)
+        const rawCallouts = [
+          {
+            id: 'hpht', ratio: 0,
+            title: 'Awal Haid', sub: fmtRingDate(a.latestHPHT),
+            lineClass: 'stroke-rose-500 dark:stroke-pink-400',
+            titleClass: 'fill-rose-600 dark:fill-pink-400',
+            rOffset: 7.5, dashed: false
+          },
+          {
+            id: 'clean', ratio: pLenRatio,
+            title: lastDur !== null ? 'Suci' : 'Est. Suci', sub: fmtRingDate(cleanDate),
+            lineClass: 'stroke-teal-600 dark:stroke-teal-400',
+            titleClass: 'fill-teal-700 dark:fill-teal-300',
+            rOffset: 7.5, dashed: false
+          },
+          {
+            id: 'fertStart', ratio: fertStartRatio,
+            title: 'Awal Masa Subur', sub: fmtRingDate(a.fertileStart),
+            lineClass: 'stroke-green-600 dark:stroke-green-400',
+            titleClass: 'fill-green-700 dark:fill-green-400',
+            rOffset: 7.5, dashed: false
+          },
+          {
+            id: 'ovulation', ratio: ovRatio,
+            title: 'Ovulasi', sub: fmtRingDate(a.predictedOvulation),
+            lineClass: 'stroke-violet-600 dark:stroke-purple-400',
+            titleClass: 'fill-violet-700 dark:fill-purple-300',
+            rOffset: 8.5, dashed: false
+          },
+          {
+            id: 'fertEnd', ratio: fertEndRatio,
+            title: 'Akhir Ovulasi', sub: fmtRingDate(a.fertileEnd),
+            lineClass: 'stroke-green-700 dark:stroke-green-400',
+            titleClass: 'fill-green-700 dark:fill-green-400',
+            rOffset: 7.5, dashed: false
+          },
+          {
+            id: 'today', ratio: dayRatio,
+            title: a.isLate ? 'Hari ini (Telat)' : 'Hari ini', sub: fmtRingDate(a.today),
+            lineClass: 'stroke-rose-600 dark:stroke-rose-400',
+            titleClass: 'fill-rose-600 dark:fill-pink-400',
+            rOffset: 10.5, dashed: false
+          },
+          {
+            id: 'nextPeriod', ratio: nextPeriodRatio,
+            title: 'Prediksi Haid', sub: fmtRingDate(a.nextPeriodStart),
+            lineClass: 'stroke-rose-400 dark:stroke-rose-400',
+            titleClass: 'fill-rose-500 dark:fill-rose-300',
+            rOffset: 7.5, dashed: true
+          }
+        ].map(item => {
+          const p = ptAt(item.ratio);
+          return { ...item, desiredY: cy + (r + 36) * p.sin };
+        });
+
+        // Contiguous angular split around bottom (3v4 or 4v3) guarantees ZERO crossed leader lines
+        const sortedAll = [...rawCallouts].sort((x, y) => x.ratio - y.ratio);
+        const mid3 = (sortedAll[2].ratio + sortedAll[3].ratio) / 2;
+        const mid4 = (sortedAll[3].ratio + sortedAll[4].ratio) / 2;
+        const splitIdx = Math.abs(mid3 - 0.5) <= Math.abs(mid4 - 0.5) ? 3 : 4;
+        const rightItems = sortedAll.slice(0, splitIdx).map(it => ({ ...it, side: 1 }));
+        const leftItems = sortedAll.slice(splitIdx).reverse().map(it => ({ ...it, side: -1 }));
+
+        // Keep strict angular order while avoiding vertical label overlaps
+        const resolveSide = (items, minY = 34, maxY = 270, minGap = 40) => {
+          if (!items.length) return [];
+          items.forEach(it => { it.labelY = Math.max(minY, Math.min(maxY, it.desiredY)); });
+          for (let i = 1; i < items.length; i++) {
+            if (items[i].labelY - items[i - 1].labelY < minGap) {
+              items[i].labelY = items[i - 1].labelY + minGap;
+            }
+          }
+          const overflow = items[items.length - 1].labelY - maxY;
+          if (overflow > 0) {
+            items[items.length - 1].labelY = maxY;
+            for (let i = items.length - 2; i >= 0; i--) {
+              if (items[i + 1].labelY - items[i].labelY < minGap) {
+                items[i].labelY = items[i + 1].labelY - minGap;
+              }
+            }
+          }
+          if (items[0].labelY < minY) {
+            items[0].labelY = minY;
+            for (let i = 1; i < items.length; i++) {
+              if (items[i].labelY - items[i - 1].labelY < minGap) {
+                items[i].labelY = items[i - 1].labelY + minGap;
+              }
+            }
+          }
+          return items;
+        };
+
+        const resolvedCallouts = [
+          ...resolveSide(leftItems),
+          ...resolveSide(rightItems)
+        ];
+
+        const calloutsSvg = this.showRingLabels ? resolvedCallouts.map(item => {
+          const p1 = ptAt(item.ratio, item.rOffset);
+          const pk = ptAt(item.ratio, 16);
+          const ly = item.labelY;
+          const dy = Math.abs(ly - cy);
+          const elbowDist = Math.max(r + 12, Math.min(r + 22, r + 22 - dy * 0.08));
+          const elbowX = cx + item.side * elbowDist;
+          const stubX = elbowX + item.side * 9;
+          const textX = stubX + item.side * 4;
+          const anchor = item.side === -1 ? 'end' : 'start';
+          const isNearVertical = Math.abs(pk.x - cx) < 38;
+          const pathD = (isNearVertical || Math.abs(pk.y - ly) <= 10)
+            ? `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} L ${pk.x.toFixed(1)} ${pk.y.toFixed(1)} L ${elbowX.toFixed(1)} ${ly.toFixed(1)} L ${stubX.toFixed(1)} ${ly.toFixed(1)}`
+            : `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} L ${elbowX.toFixed(1)} ${ly.toFixed(1)} L ${stubX.toFixed(1)} ${ly.toFixed(1)}`;
+          const dashAttr = item.dashed ? 'stroke-dasharray="3 2"' : '';
+          return `
+            <g>
+              <path d="${pathD}" fill="none" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" ${dashAttr} opacity="0.85" class="${item.lineClass}" />
+              <circle cx="${stubX.toFixed(1)}" cy="${ly.toFixed(1)}" r="2" class="${item.titleClass}" />
+              <text x="${textX.toFixed(1)}" y="${(ly - 2.5).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="700" class="${item.titleClass}">${item.title}</text>
+              <text x="${textX.toFixed(1)}" y="${(ly + 10.5).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="500" class="fill-slate-600 dark:fill-slate-300">${item.sub}</text>
+            </g>
+          `;
+        }).join('') : '';
+
+        // Dynamic viewBox so ring stays large when labels are toggled off
+        const ringViewBox = this.showRingLabels ? `0 0 ${vbW} ${vbH}` : `146 68 168 168`;
+
+        // Build 7-day HB probability forecast strip starting from today
+        let stripHtml = '';
+        for (let i = 0; i < 7; i++) {
+          const d = DateUtil.addDays(a.today, i);
+          const info = CycleEngine.getDayInfo(d, a);
+          const isToday = i === 0;
+          const cardCls = isToday
+            ? 'border-rose-400 dark:border-pink-400 bg-rose-50/90 dark:bg-rose-900/25 ring-1 ring-rose-300/60 dark:ring-pink-500/30'
+            : info.prob >= 20
+              ? 'border-green-300 dark:border-green-500/40 bg-green-50/70 dark:bg-green-900/20'
+              : info.isRecordedPeriod || info.isPredictedPeriod
+                ? 'border-rose-200 dark:border-rose-700/40 bg-rose-50/40 dark:bg-rose-900/15'
+                : 'border-rose-100 dark:border-[#382540] bg-rose-50/20 dark:bg-[#160E1B]';
+          const probColor = info.prob >= 20
+            ? 'text-green-700 dark:text-green-400'
+            : info.prob >= 10
+              ? 'text-amber-600 dark:text-amber-400'
+              : 'text-slate-600 dark:text-slate-300';
+          stripHtml += `
+            <button type="button" onclick="App.calYear=${d.getFullYear()}; App.calMonth=${d.getMonth()}; App.selectedCalDate='${info.iso}'; UI.switchTab('calendar');"
+              class="p-2.5 rounded-2xl border ${cardCls} flex flex-col items-center justify-center gap-0.5 text-center hover:scale-[1.02] transition">
+              <span class="text-[10px] font-bold uppercase tracking-wide ${isToday ? 'text-rose-600 dark:text-pink-400' : 'text-slate-400'}">${isToday ? 'Hari ini' : DateUtil.DAYS_SHORT[d.getDay()]}</span>
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">${DateUtil.formatDayMonth(d)}</span>
+              <span class="text-sm font-extrabold mt-0.5 ${probColor}">${info.prob}%</span>
+              <span class="text-[9px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-full">${info.isOvulation ? 'Ovulasi ★' : info.phase}</span>
+            </button>
+          `;
+        }
+
+        const normBadgeColors = a.normality.color === 'teal'
+          ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/35 dark:text-teal-300'
+          : 'bg-amber-100 text-amber-800 dark:bg-amber-900/35 dark:text-amber-300';
+
+        document.getElementById('tab-home').innerHTML = `
+          <!-- Greeting & Mobile Quick Log -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100">
+                Halo, <span class="text-rose-600 dark:text-pink-400">${this.escapeHtml(profile.name)}</span>
+              </h1>
+              <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                ${DateUtil.DAYS_ID[a.today.getDay()]}, ${DateUtil.formatID(a.today)} • Fase <strong class="text-slate-700 dark:text-slate-200">${todayInfo.phase}</strong>
+              </p>
+            </div>
+            <button type="button" onclick="UI.openPeriodModal()" class="sm:hidden py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm transition">
+              <i data-lucide="plus" class="w-4 h-4"></i> Catat Haid
+            </button>
+          </div>
+
+          <!-- Cycle Ring & KPI Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Cycle Ring Card -->
+            <div class="lg:col-span-5 bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-4 sm:p-6 shadow-soft flex flex-col items-center justify-center relative overflow-hidden">
+              <!-- Header toggle inside card -->
+              <div class="w-full flex items-center justify-between gap-2 mb-1">
+                <span class="text-xs font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1.5">
+                  <i data-lucide="compass" class="w-3.5 h-3.5 text-rose-500"></i> Peta Siklus
+                </span>
+                <button type="button" onclick="UI.toggleRingLabels()"
+                  class="text-[11px] font-bold px-2.5 py-1 rounded-full border transition flex items-center gap-1 ${this.showRingLabels ? 'border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-900/25 text-rose-600 dark:text-pink-300' : 'border-slate-200 dark:border-[#382540] bg-white dark:bg-[#160E1B] text-slate-500 dark:text-slate-400'}">
+                  <i data-lucide="${this.showRingLabels ? 'eye' : 'eye-off'}" class="w-3 h-3"></i>
+                  Label Garis: ${this.showRingLabels ? 'Aktif' : 'Ringkas'}
+                </button>
+              </div>
+              <div class="w-full flex items-center justify-center ${this.showRingLabels ? 'max-w-[460px]' : 'max-w-[230px] my-2'}">
+                <svg viewBox="${ringViewBox}" class="w-full h-auto">
+                  <!-- Base Track -->
+                  <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="currentColor" stroke-width="${sw}" class="text-rose-50 dark:text-[#2a1c31]" />
+                  <!-- Period Segment (exact day boundary) -->
+                  <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#E11D48" stroke-width="${sw}" stroke-linecap="round"
+                    stroke-dasharray="${pDash} ${circ}" stroke-dashoffset="${pOffset}" transform="rotate(-90 ${cx} ${cy})" />
+                  <!-- Fertile Segment (green, exact day boundary) -->
+                  ${fertLenRatio > 0 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#22C55E" stroke-width="${sw}" stroke-linecap="round" opacity="0.82"
+                    stroke-dasharray="${fDash} ${circ}" stroke-dashoffset="${fOffset}" transform="rotate(-90 ${cx} ${cy})" />` : ''}
+
+                  <!-- External Callout Lines & Labels -->
+                  ${calloutsSvg}
+
+                  <!-- HPHT (Awal Haid) Marker -->
+                  <circle cx="${hphtPt.x.toFixed(1)}" cy="${hphtPt.y.toFixed(1)}" r="3.5" fill="#FFFFFF" stroke="#E11D48" stroke-width="2" />
+                  <!-- Predicted Next Period Marker -->
+                  <circle cx="${nextPeriodPt.x.toFixed(1)}" cy="${nextPeriodPt.y.toFixed(1)}" r="4" fill="#FFF1F2" stroke="#E11D48" stroke-width="2" stroke-dasharray="2.5 1.5" />
+                  <!-- Clean Date (Suci / Est. Suci) Marker -->
+                  <circle cx="${cleanPt.x.toFixed(1)}" cy="${cleanPt.y.toFixed(1)}" r="3.5" fill="#FFFFFF" stroke="#0D9488" stroke-width="2" />
+                  <!-- Fertile Window Start (Awal Masa Subur) Marker -->
+                  <circle cx="${fertStartPt.x.toFixed(1)}" cy="${fertStartPt.y.toFixed(1)}" r="3.8" fill="#FFFFFF" stroke="#16A34A" stroke-width="2.2" />
+                  <!-- End of Ovulation / Fertile Window (Akhir Ovulasi) Marker -->
+                  <circle cx="${fertEndPt.x.toFixed(1)}" cy="${fertEndPt.y.toFixed(1)}" r="3.8" fill="#FFFFFF" stroke="#15803D" stroke-width="2.2" />
+                  <!-- Ovulation Peak Marker -->
+                  <circle cx="${ovPt.x.toFixed(1)}" cy="${ovPt.y.toFixed(1)}" r="4.5" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2.5" />
+                  <!-- Today Marker -->
+                  <circle cx="${dotPt.x.toFixed(1)}" cy="${dotPt.y.toFixed(1)}" r="7" fill="#FFFFFF" stroke="#E11D48" stroke-width="3" class="drop-shadow" />
+
+                  <!-- Center Text Inside Ring -->
+                  <text x="${cx}" y="${cy - 20}" text-anchor="middle" font-size="8.5" font-weight="700" letter-spacing="0.04em" class="fill-rose-500 dark:fill-pink-400">${todayInfo.phase.toUpperCase()}</text>
+                  <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="19.5" font-weight="800" class="fill-slate-800 dark:fill-slate-100">Hari ke-${a.cycleDay}</text>
+                  <text x="${cx}" y="${cy + 20}" text-anchor="middle" font-size="9.5" font-weight="500" class="fill-slate-500 dark:fill-slate-400">dari ~${cycleLen} hari siklus</text>
+                </svg>
+              </div>
+
+              <div class="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span> Haid</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border-2 border-teal-600 bg-white"></span> Suci</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-green-500"></span> Masa Subur</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border-2 border-purple-700 bg-white"></span> Ovulasi</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border-2 border-rose-600 bg-white"></span> Hari ini</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border-2 border-dashed border-rose-500 bg-rose-50"></span> Prediksi Haid</span>
+              </div>
+              <p class="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500 leading-relaxed max-w-xs">
+                Dibaca searah jarum jam mulai dari jam 12 (Awal Haid) hingga Prediksi Haid berikutnya. ${this.showRingLabels ? 'Titik hijau menandai Awal Masa Subur & Akhir Ovulasi.' : 'Aktifkan <em>Label Garis</em> untuk melihat tanggal langsung di grafik.'}
+              </p>
+            </div>
+
+            <!-- 4 KPI Cards -->
+            <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- KPI 1: HPHT -->
+              <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 shadow-soft flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wide text-slate-400">HPHT Terakhir</span>
+                  <span class="p-2 rounded-xl bg-rose-50 dark:bg-rose-900/25 text-rose-500"><i data-lucide="droplet" class="w-4 h-4"></i></span>
+                </div>
+                <div class="mt-3">
+                  <p class="text-xl font-bold">${DateUtil.formatID(a.latestHPHT, true)}</p>
+                  <div class="mt-1 flex items-center justify-between gap-2">
+                    <span class="text-xs text-slate-500 dark:text-slate-400">
+                      ${lastDur !== null ? `Lama haid: <strong class="text-slate-700 dark:text-slate-200">${lastDur} hari</strong>` : 'Tgl suci belum diisi'}
+                    </span>
+                    ${lastDur === null && lastP ? `<button onclick="UI.openPeriodModal(${JSON.stringify(lastP).replace(/"/g, '&quot;')})" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-900/35 text-rose-600 dark:text-pink-300">Isi Suci</button>` : ''}
+                  </div>
+                </div>
+              </div>
+
+              <!-- KPI 2: Prediksi Haid Berikutnya -->
+              <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 shadow-soft flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wide text-slate-400">Prediksi Haid Berikutnya</span>
+                  <span class="p-2 rounded-xl bg-pink-50 dark:bg-pink-900/25 text-pink-500"><i data-lucide="calendar-clock" class="w-4 h-4"></i></span>
+                </div>
+                <div class="mt-3">
+                  <p class="text-xl font-bold">${DateUtil.formatID(a.nextPeriodStart, true)}</p>
+                  <p class="text-xs mt-1 font-semibold ${a.isLate ? 'text-rose-600 dark:text-rose-400' : 'text-teal-600 dark:text-teal-400'}">
+                    ${a.isLate ? `Terlambat ${a.lateDays} hari dari prediksi` : a.daysToNext === 0 ? 'Diprediksi mulai hari ini' : `${a.daysToNext} hari lagi`}
+                  </p>
+                </div>
+              </div>
+
+              <!-- KPI 3: Prediksi Ovulasi -->
+              <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 shadow-soft flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wide text-slate-400">Prediksi Ovulasi</span>
+                  <span class="p-2 rounded-xl bg-purple-50 dark:bg-purple-900/25 text-purple-600 dark:text-purple-400"><i data-lucide="sparkles" class="w-4 h-4"></i></span>
+                </div>
+                <div class="mt-3">
+                  <p class="text-xl font-bold">${DateUtil.formatID(a.predictedOvulation, true)}</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    <span class="font-semibold text-green-700 dark:text-green-400">Subur:</span> ${DateUtil.formatDayMonth(a.fertileStart)} – ${DateUtil.formatDayMonth(a.fertileEnd)}
+                  </p>
+                </div>
+              </div>
+
+              <!-- KPI 4: Peluang HB Hari Ini -->
+              <div class="bg-gradient-to-br from-rose-500/5 via-purple-500/5 to-pink-500/10 dark:from-rose-900/20 dark:to-purple-900/20 border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 shadow-soft flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-300">Peluang HB Hari Ini</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${todayInfo.probCategory.bg}">${todayInfo.probCategory.label}</span>
+                </div>
+                <div class="mt-3">
+                  <p class="text-3xl font-extrabold text-rose-600 dark:text-pink-400">${todayInfo.prob}%</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Hormon: ${todayInfo.hormone}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 7-Day Forecast Strip -->
+          <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 shadow-soft">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold flex items-center gap-2"><i data-lucide="calendar-range" class="w-4 h-4 text-rose-500"></i> Prediksi Peluang HB 7 Hari ke Depan</h3>
+              <button onclick="UI.switchTab('fertility')" class="text-xs font-semibold text-rose-600 dark:text-pink-400 hover:underline">Lihat Kurva Lengkap →</button>
+            </div>
+            <div class="grid grid-cols-3 sm:grid-cols-7 gap-2">${stripHtml}</div>
+          </div>
+
+          <!-- Normality Summary + Medical HPHT Card -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="lg:col-span-2 bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 shadow-soft flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <h3 class="text-sm font-bold flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-teal-500"></i> Status Normalitas Siklus (FIGO 2018 &amp; ACOG)</h3>
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full ${normBadgeColors}">${a.normality.label}</span>
+                </div>
+                <p class="text-sm text-slate-600 dark:text-slate-300">${a.normality.summary}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">${a.normality.advice}</p>
+                ${a.periods.length === 2 ? `<p class="text-[11px] text-purple-600 dark:text-purple-400 mt-2 font-medium flex items-center gap-1"><i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i> Estimasi awal dihitung dari 1 jarak siklus dan akan semakin akurat setelah ≥ 3 periode.</p>` : ''}
+              </div>
+              <div class="pt-1 flex flex-wrap items-center gap-2">
+                ${a.periods.length < 2 ? `
+                  <button onclick="UI.openPeriodModal(null, null, null, 'Masukkan tanggal haid periode sebelumnya yang masih Anda ingat untuk langsung menghitung siklus & status normalitas.')" class="py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-sm shadow-rose-500/20 transition">
+                    <i data-lucide="calendar-plus" class="w-4 h-4"></i> + Isi Data Haid Sebelumnya
+                  </button>
+                ` : `
+                  <button onclick="UI.openPeriodModal()" class="py-2 px-3.5 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/70 dark:bg-[#2a1c31] text-rose-600 dark:text-pink-300 text-xs font-semibold flex items-center gap-1.5 hover:bg-rose-100 dark:hover:bg-[#35233e] transition">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> + Catat Periode
+                  </button>
+                `}
+              </div>
+            </div>
+
+            <!-- Medical HPHT & Cycle Summary Card -->
+            <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 shadow-soft flex flex-col justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold flex items-center gap-2 mb-3"><i data-lucide="clipboard-list" class="w-4 h-4 text-purple-500"></i> Ringkasan Medis Cepat</h3>
+                <dl class="space-y-2 text-xs">
+                  <div class="flex justify-between gap-2 pb-1.5 border-b border-rose-50 dark:border-[#2e1f35]">
+                    <dt class="text-slate-500 dark:text-slate-400">Standar Normal</dt>
+                    <dd class="font-bold">${a.normMin}–${a.normMax} hr</dd>
+                  </div>
+                  <div class="flex justify-between gap-2 pb-1.5 border-b border-rose-50 dark:border-[#2e1f35]">
+                    <dt class="text-slate-500 dark:text-slate-400">Siklus Dipakai</dt>
+                    <dd class="font-bold">${a.roundedCycle} hr ${a.hasEnoughData ? '' : '<span class="text-slate-400 font-normal">(est.)</span>'}</dd>
+                  </div>
+                  <div class="flex justify-between gap-2 pb-1.5 border-b border-rose-50 dark:border-[#2e1f35]">
+                    <dt class="text-slate-500 dark:text-slate-400">Rata-rata Haid</dt>
+                    <dd class="font-bold">${a.avgDuration} hr</dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-slate-500 dark:text-slate-400">Total Tercatat</dt>
+                    <dd class="font-bold">${a.periods.length} periode</dd>
+                  </div>
+                </dl>
+              </div>
+              <button onclick="UI.switchTab('history')" class="w-full py-2 rounded-xl border border-purple-200 dark:border-purple-500/35 bg-purple-50/70 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 text-xs font-semibold hover:bg-purple-100 dark:hover:bg-purple-900/35 transition">
+                Lihat Semua Riwayat →
+              </button>
+            </div>
+          </div>
+        `;
+      },
+
+      /** Navigate calendar months */
+      changeCalMonth(delta) {
+        App.calMonth += delta;
+        if (App.calMonth < 0) {
+          App.calMonth = 11;
+          App.calYear--;
+        } else if (App.calMonth > 11) {
+          App.calMonth = 0;
+          App.calYear++;
+        }
+        App.render();
+      },
+
+      /** Jump calendar back to today */
+      goTodayCal() {
+        const t = DateUtil.today();
+        App.calYear = t.getFullYear();
+        App.calMonth = t.getMonth();
+        App.selectedCalDate = DateUtil.toISO(t);
+        App.render();
+      },
+
+      /** Select specific date on calendar */
+      selectCalDate(iso) {
+        App.selectedCalDate = iso;
+        App.render();
+      },
+
+      /* -------------------- RENDER: KALENDER -------------------- */
+      renderCalendar(profile, a) {
+        const todayISO = DateUtil.toISO(a.today);
+        const selDate = DateUtil.parseLocalDate(App.selectedCalDate) || a.today;
+        const selInfo = CycleEngine.getDayInfo(selDate, a);
+
+        const firstDay = new Date(App.calYear, App.calMonth, 1);
+        const startOffset = firstDay.getDay();
+        const daysInMonth = new Date(App.calYear, App.calMonth + 1, 0).getDate();
+
+        let cellsHtml = '';
+        for (let i = 0; i < startOffset; i++) {
+          cellsHtml += `<div class="min-h-[54px] sm:min-h-[68px] rounded-2xl bg-slate-50/40 dark:bg-[#160E1B]/40"></div>`;
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const d = new Date(App.calYear, App.calMonth, day);
+          const info = CycleEngine.getDayInfo(d, a);
+          const isToday = info.iso === todayISO;
+          const isSelected = info.iso === selInfo.iso;
+
+          let cellStyle = 'bg-white dark:bg-[#160E1B] border-rose-100/70 dark:border-[#2e1f35] text-slate-700 dark:text-slate-200 hover:bg-rose-50/60 dark:hover:bg-[#24182b]';
+          let marker = '';
+          if (info.isRecordedPeriod) {
+            cellStyle = 'bg-rose-100/90 dark:bg-rose-900/35 border-rose-300 dark:border-rose-600/50 text-rose-800 dark:text-pink-200';
+            marker = '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>';
+          } else if (info.isPredictedPeriod) {
+            cellStyle = 'cal-pred-period text-rose-700 dark:text-pink-300';
+            marker = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400/70"></span>';
+          } else if (info.isOvulation) {
+            cellStyle = 'bg-violet-100 dark:bg-violet-900/40 border-violet-400 dark:border-violet-500 text-violet-800 dark:text-violet-200';
+            marker = '<span class="text-[10px] leading-none">★</span>';
+          } else if (info.isFertile) {
+            cellStyle = 'bg-green-50 dark:bg-green-900/25 border-green-300 dark:border-green-500/40 text-green-800 dark:text-green-200';
+          }
+
+          cellsHtml += `
+            <button type="button" onclick="UI.selectCalDate('${info.iso}')"
+              class="relative min-h-[54px] sm:min-h-[68px] p-1.5 sm:p-2 rounded-2xl border flex flex-col items-center justify-between transition ${cellStyle} ${isSelected ? 'ring-2 ring-rose-500 dark:ring-pink-400 scale-[1.02] z-10 shadow-sm' : ''}">
+              <div class="w-full flex items-center justify-between">
+                <span class="text-xs sm:text-sm font-bold leading-none ${isToday ? 'underline decoration-2 underline-offset-2' : ''}">${day}</span>
+                ${marker || (isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>' : '')}
+              </div>
+              <span class="text-[9px] sm:text-[10px] font-bold opacity-85 leading-none">${info.prob}%</span>
+            </button>
+          `;
+        }
+
+        const dayHeaders = DateUtil.DAYS_SHORT.map(d => `<div class="text-center text-[11px] font-bold uppercase tracking-wide text-slate-400 py-1">${d}</div>`).join('');
+
+        document.getElementById('tab-calendar').innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Monthly Calendar Card -->
+            <div class="lg:col-span-8 bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-4 sm:p-6 shadow-soft space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-lg sm:text-xl font-bold flex items-center gap-2"><i data-lucide="calendar-days" class="w-5 h-5 text-rose-500"></i> ${DateUtil.MONTHS_ID[App.calMonth]} ${App.calYear}</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Ketuk tanggal mana pun untuk melihat detail fase &amp; peluang HB.</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="UI.changeCalMonth(-1)" title="Bulan Sebelumnya" class="p-2 rounded-xl border border-rose-100 dark:border-[#382540] hover:bg-rose-50 dark:hover:bg-[#2a1c31] transition"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                  <button type="button" onclick="UI.goTodayCal()" class="px-3 py-2 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/70 dark:bg-[#2a1c31] text-rose-600 dark:text-pink-300 text-xs font-bold hover:bg-rose-100 dark:hover:bg-[#35233e] transition">Hari Ini</button>
+                  <button type="button" onclick="UI.changeCalMonth(1)" title="Bulan Berikutnya" class="p-2 rounded-xl border border-rose-100 dark:border-[#382540] hover:bg-rose-50 dark:hover:bg-[#2a1c31] transition"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-7 gap-1 sm:gap-1.5">${dayHeaders}</div>
+              <div class="grid grid-cols-7 gap-1 sm:gap-1.5">${cellsHtml}</div>
+
+              <!-- Legend -->
+              <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-rose-100 dark:border-[#382540] text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-200 dark:bg-rose-900/50 border border-rose-400"></span> Haid Tercatat</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded cal-pred-period"></span> Prediksi Haid</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-green-100 dark:bg-green-900/35 border border-green-400 dark:border-green-500/60"></span> Masa Subur</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-violet-200 dark:bg-violet-900/50 border border-violet-500"></span> Ovulasi (★)</span>
+              </div>
+            </div>
+
+            <!-- Detail Panel -->
+            <div class="lg:col-span-4 bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 shadow-soft flex flex-col justify-between gap-4">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-bold uppercase tracking-wide text-slate-400">Detail Tanggal</span>
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${selInfo.probCategory.bg}">${selInfo.probCategory.label}</span>
+                </div>
+                <h3 class="text-xl font-bold">${DateUtil.DAYS_ID[selDate.getDay()]}, ${DateUtil.formatID(selDate)}</h3>
+                <p class="text-sm font-semibold mt-0.5 ${selInfo.phaseColor === 'green' ? 'text-green-600 dark:text-green-400' : selInfo.phaseColor === 'violet' ? 'text-violet-600 dark:text-purple-400' : 'text-rose-600 dark:text-pink-400'}">Hari ke-${selInfo.cycleDay} • ${selInfo.phase}</p>
+
+                <div class="mt-4 p-4 rounded-2xl bg-rose-50/50 dark:bg-[#160E1B] border border-rose-100 dark:border-[#382540]">
+                  <div class="flex justify-between items-baseline mb-1.5">
+                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Estimasi Peluang HB</span>
+                    <span class="text-2xl font-extrabold text-rose-600 dark:text-pink-400">${selInfo.prob}%</span>
+                  </div>
+                  <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r from-teal-400 via-amber-400 to-rose-500 transition-all" style="width:${Math.min(100, selInfo.prob * 3)}%"></div>
+                  </div>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2"><strong>Hormon dominan:</strong> ${selInfo.hormone}</p>
+                </div>
+
+                <p class="text-xs text-slate-600 dark:text-slate-300 mt-3 leading-relaxed">
+                  ${selInfo.prob >= 20
+                    ? (profile.goal === 'promil' ? 'Waktu paling optimal untuk program hamil! Disarankan berhubungan tiap 1–2 hari sekali.' : 'Peluang kehamilan berada di titik puncak. Perhatikan jika sedang merencanakan kehamilan.')
+                    : selInfo.prob >= 10
+                    ? 'Memasuki rentang peluang sedang. Peluang hamil meningkat mendekati hari ovulasi.'
+                    : 'Peluang kehamilan relatif rendah, namun tidak pernah 0% secara mutlak pada metode kalender.'}
+                </p>
+              </div>
+
+              <div class="space-y-2 pt-2 border-t border-rose-100 dark:border-[#382540]">
+                <button onclick="UI.openPeriodModal(null, '${selInfo.iso}')" class="w-full py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="droplet" class="w-3.5 h-3.5"></i> Catat Mulai Haid di Tanggal Ini
+                </button>
+                ${a.latestPeriod ? `
+                  <button onclick="UI.openPeriodModal(${JSON.stringify({ ...a.latestPeriod, endDate: selInfo.iso }).replace(/"/g, '&quot;')})" class="w-full py-2.5 rounded-xl border border-purple-200 dark:border-purple-500/35 bg-purple-50/60 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Set Tanggal Suci di Tanggal Ini
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      /* -------------------- RENDER: MASA SUBUR & HB -------------------- */
+      renderFertility(profile, a) {
+        const cycleLen = a.roundedCycle;
+        const labels = [];
+        const probs = [];
+        for (let i = 0; i < cycleLen; i++) {
+          const d = DateUtil.addDays(a.latestHPHT, i);
+          labels.push(`H${i + 1}`);
+          probs.push(CycleEngine.getConceptionProb(d, a));
+        }
+
+        // Zones table
+        const cleanEnd = DateUtil.addDays(a.latestHPHT, a.visualDuration);
+        const postCleanEnd = DateUtil.addDays(cleanEnd, 2);
+        const earlyFertEnd = DateUtil.addDays(a.fertileStart, 2);
+        const peakStart = DateUtil.addDays(a.predictedOvulation, -2);
+        const peakEnd = a.predictedOvulation;
+        const lutealStart = DateUtil.addDays(a.predictedOvulation, 2);
+        const lutealEnd = DateUtil.addDays(a.nextPeriodStart, -1);
+
+        const zoneRow = (title, s, e, badge, tip) => {
+          const pMin = CycleEngine.getConceptionProb(s, a);
+          const pMax = CycleEngine.getConceptionProb(e, a);
+          const lo = Math.min(pMin, pMax), hi = Math.max(pMin, pMax);
+          return `
+            <div class="p-3.5 rounded-2xl border border-rose-100 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p class="font-bold text-sm">${title}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">${DateUtil.formatDayMonth(s)} – ${DateUtil.formatDayMonth(e)} • ${tip}</p>
+              </div>
+              <span class="shrink-0 self-start sm:self-center text-xs font-bold px-3 py-1 rounded-full ${badge}">${lo === hi ? lo + '%' : lo + '% – ' + hi + '%'}</span>
+            </div>
+          `;
+        };
+
+        document.getElementById('tab-fertility').innerHTML = `
+          <!-- Conception Curve Chart -->
+          <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 sm:p-6 shadow-soft">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-lg font-bold flex items-center gap-2"><i data-lucide="activity" class="w-5 h-5 text-rose-500"></i> Kurva Peluang HB per Hari Siklus</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Model konvolusi Wilcox et al. (1995, 2000) & Dunson et al. (1999, 2002) • Faktor usia: ${a.ageAdj.label}</p>
+              </div>
+              <span class="text-xs font-semibold px-3 py-1 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/35 dark:text-purple-300">Puncak Ovulasi: ${DateUtil.formatDayMonth(a.predictedOvulation)}</span>
+            </div>
+            <div class="h-64 w-full"><canvas id="chart-prob"></canvas></div>
+          </div>
+
+          <!-- Actionable HB Schedule Table -->
+          <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 sm:p-6 shadow-soft space-y-3">
+            <h3 class="text-base font-bold flex items-center gap-2 mb-1"><i data-lucide="heart-handshake" class="w-5 h-5 text-purple-500"></i> Rencana Tanggal & Rekomendasi HB</h3>
+            ${zoneRow('Setelah Suci (+3 hari)', cleanEnd, postCleanEnd, 'bg-sky-100 text-sky-800 dark:bg-sky-900/35 dark:text-sky-300', 'Peluang masih rendah, namun sperma dapat bertahan hingga 5 hari.')}
+            ${zoneRow('Awal Masa Subur', a.fertileStart, earlyFertEnd, 'bg-amber-100 text-amber-800 dark:bg-amber-900/35 dark:text-amber-300', 'Peluang naik bertahap. Mulai rutin HB bila sedang promil.')}
+            ${zoneRow('Puncak Subur & Ovulasi ⭐', peakStart, peakEnd, 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300', 'Optimal promil! ASRM/ACOG menyarankan HB tiap 1–2 hari sekali.')}
+            ${zoneRow('Pasca-Ovulasi / Pra-Haid', lutealStart, lutealEnd, 'bg-teal-100 text-teal-800 dark:bg-teal-900/35 dark:text-teal-300', 'Peluang sangat rendah menjelang haid berikutnya.')}
+          </div>
+
+          <!-- Cycle History Chart -->
+          <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 sm:p-6 shadow-soft">
+            <h3 class="text-base font-bold flex items-center gap-2 mb-1"><i data-lucide="bar-chart-3" class="w-5 h-5 text-teal-500"></i> Riwayat Panjang Siklus (Standar Normal FIGO: 24–38 hari)</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Grafik perbandingan panjang siklus antar periode yang telah dicatat.</p>
+            <div class="h-56 w-full"><canvas id="chart-history"></canvas></div>
+          </div>
+
+          <!-- Scientific Methodology & Disclaimer -->
+          <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 sm:p-6 shadow-soft">
+            <h3 class="text-sm font-bold flex items-center gap-2 mb-2"><i data-lucide="book-open" class="w-4 h-4 text-purple-500"></i> Metodologi & Referensi Ilmiah</h3>
+            <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-5">
+              <li><strong>FIGO (2018) & ACOG:</strong> Kriteria siklus normal dewasa 24–38 hari (remaja 21–45 hari), variasi ≤ 7–9 hari, lama haid ≤ 8 hari.</li>
+              <li><strong>Wilcox et al. (1995, NEJM & 2000, BMJ):</strong> Jendela subur 6 hari berakhir pada hari ovulasi; mempertimbangkan ketidakpastian waktu ovulasi alami.</li>
+              <li><strong>Dunson et al. (1999 & 2002, Human Reproduction):</strong> Kurva probabilitas konsepsi harian & faktor penyesuaian usia opsional.</li>
+            </ul>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-3 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-900/15 border border-amber-200/70 dark:border-amber-800/40">
+              <strong>Disclaimer Medis:</strong> Perhitungan Lunara berbasis statistik kalender untuk edukasi & pemantauan pribadi. Aplikasi ini <em>bukan</em> pengganti diagnosis dokter kandungan dan <em>bukan</em> alat kontrasepsi medis.
+            </p>
+          </div>
+        `;
+
+        // Draw Charts
+        setTimeout(() => {
+          const isDark = document.documentElement.classList.contains('dark');
+          const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)';
+          const textColor = isDark ? '#cbd5e1' : '#475569';
+
+          if (App.charts.prob) App.charts.prob.destroy();
+          const ctxProb = document.getElementById('chart-prob');
+          if (ctxProb) {
+            App.charts.prob = new Chart(ctxProb, {
+              type: 'line',
+              data: {
+                labels,
+                datasets: [{
+                  label: 'Peluang HB (%)',
+                  data: probs,
+                  borderColor: '#E11D48',
+                  backgroundColor: isDark ? 'rgba(244, 114, 182, 0.22)' : 'rgba(225, 29, 72, 0.14)',
+                  borderWidth: 2.5,
+                  fill: true,
+                  tension: 0.4,
+                  pointRadius: 2.5,
+                  pointHoverRadius: 5
+                }]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                  x: { ticks: { color: textColor, maxTicksLimit: 14 }, grid: { color: gridColor } },
+                  y: { beginAtZero: true, max: Math.max(32, Math.ceil(Math.max(...probs) + 5)), ticks: { color: textColor, callback: v => v + '%' }, grid: { color: gridColor } }
+                }
+              }
+            });
+          }
+
+          if (App.charts.history) App.charts.history.destroy();
+          const ctxHist = document.getElementById('chart-history');
+          const validCycles = a.periods.filter(p => p.cycleLength !== null);
+          if (ctxHist) {
+            App.charts.history = new Chart(ctxHist, {
+              type: 'bar',
+              data: {
+                labels: validCycles.length ? validCycles.map(p => DateUtil.formatDayMonth(p.startDate)) : ['Belum cukup data'],
+                datasets: [{
+                  label: 'Panjang Siklus (hari)',
+                  data: validCycles.length ? validCycles.map(p => p.cycleLength) : [a.roundedCycle],
+                  backgroundColor: validCycles.length
+                    ? validCycles.map(p => (p.cycleLength >= a.normMin && p.cycleLength <= a.normMax) ? '#0D9488' : '#D97706')
+                    : ['#94A3B8'],
+                  borderRadius: 10
+                }]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                  x: { ticks: { color: textColor }, grid: { display: false } },
+                  y: { beginAtZero: true, suggestedMax: 42, ticks: { color: textColor }, grid: { color: gridColor } }
+                }
+              }
+            });
+          }
+        }, 40);
+      },
+
+      /* -------------------- RENDER: RIWAYAT -------------------- */
+      renderHistory(profile, a) {
+        const listRev = [...a.periods].reverse();
+        const rowsHtml = listRev.map(p => {
+          const okDur = p.duration === null || (p.duration >= 3 && p.duration <= 8);
+          const okCyc = p.cycleLength === null || (p.cycleLength >= a.normMin && p.cycleLength <= a.normMax);
+          return `
+            <div class="p-4 rounded-2xl border border-rose-100 dark:border-[#382540] bg-rose-50/20 dark:bg-[#160E1B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-sm">${DateUtil.formatID(p.startDate, true)}</span>
+                  <span class="text-xs text-slate-400">→</span>
+                  ${p.endDate
+                    ? `<span class="text-sm font-medium text-teal-700 dark:text-teal-300">Suci: ${DateUtil.formatID(p.endDate, true)}</span>`
+                    : `<button onclick="UI.openPeriodModal(${JSON.stringify(p).replace(/"/g, '&quot;')})" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-600 dark:bg-rose-900/35 dark:text-pink-300">+ Isi Tanggal Suci</button>`}
+                </div>
+                <div class="flex flex-wrap gap-2 text-[11px] font-semibold">
+                  <span class="px-2 py-0.5 rounded-full ${okDur ? 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300' : 'bg-amber-100 text-amber-700'}">Lama: ${p.duration !== null ? p.duration + ' hari' : 'Berjalan'}</span>
+                  ${p.cycleLength !== null ? `<span class="px-2 py-0.5 rounded-full ${okCyc ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' : 'bg-amber-100 text-amber-700'}">Siklus: ${p.cycleLength} hari</span>` : ''}
+                  <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 capitalize">Flow: ${p.flow || 'sedang'}</span>
+                </div>
+                ${p.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 italic">"${this.escapeHtml(p.notes)}"</p>` : ''}
+              </div>
+              <div class="flex items-center gap-2 self-end sm:self-center">
+                <button onclick="UI.openPeriodModal(${JSON.stringify(p).replace(/"/g, '&quot;')})" class="p-2 rounded-xl border border-slate-200 dark:border-[#382540] hover:bg-rose-50 dark:hover:bg-[#2a1c31] text-slate-600 dark:text-slate-300" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                <button onclick="App.deletePeriod('${p.id}')" class="p-2 rounded-xl border border-rose-200 dark:border-rose-900/40 hover:bg-rose-50 dark:hover:bg-rose-900/20 text-rose-500" title="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('tab-history').innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 class="text-xl font-bold flex items-center gap-2"><i data-lucide="history" class="w-5 h-5 text-rose-500"></i> Riwayat Periode Haid</h2>
+            <button onclick="UI.openPeriodModal()" class="py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm">
+              <i data-lucide="plus" class="w-4 h-4"></i> Tambah Periode Lama / Baru
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-2xl p-4"><span class="text-[11px] font-bold text-slate-400 uppercase">Total Periode</span><p class="text-2xl font-extrabold mt-0.5">${a.periods.length}</p></div>
+            <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-2xl p-4"><span class="text-[11px] font-bold text-slate-400 uppercase">Rata-rata Siklus</span><p class="text-2xl font-extrabold mt-0.5">${a.roundedCycle} hr</p></div>
+            <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-2xl p-4"><span class="text-[11px] font-bold text-slate-400 uppercase">Rentang Siklus</span><p class="text-xl font-extrabold mt-1">${a.minCycle}–${a.maxCycle} hr</p></div>
+            <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-2xl p-4"><span class="text-[11px] font-bold text-slate-400 uppercase">Rata-rata Haid</span><p class="text-2xl font-extrabold mt-0.5">${a.avgDuration} hr</p></div>
+          </div>
+
+          <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 shadow-soft space-y-3">
+            ${rowsHtml || '<p class="text-center text-sm text-slate-400 py-8">Belum ada riwayat periode tercatat.</p>'}
+          </div>
+        `;
+      },
+
+      /* -------------------- RENDER: PROFIL & DATA -------------------- */
+      renderProfile(profile, a) {
+        const totalPeriodsAll = App.profiles.reduce((sum, p) => sum + (p.periods ? p.periods.length : 0), 0);
+        const profilesListHtml = App.profiles.map(p => `
+          <div class="p-3.5 rounded-2xl border ${p.id === profile.id ? 'border-rose-300 bg-rose-50/50 dark:border-pink-500/40 dark:bg-rose-900/15' : 'border-rose-100 dark:border-[#382540] bg-white dark:bg-[#160E1B]'} flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-bold text-sm truncate">${this.escapeHtml(p.name)}</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">${(p.periods || []).length} periode tercatat</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${p.id === profile.id
+                ? `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-pink-300">Aktif</span>`
+                : `<button onclick="App.switchProfile('${p.id}')" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-teal-600 text-white hover:bg-teal-700">Gunakan</button>`}
+              <button onclick="App.deleteProfile('${p.id}')" class="p-1.5 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20" title="Hapus Profil"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+        `).join('');
+
+        document.getElementById('tab-profile').innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Profile Manager -->
+            <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 sm:p-6 shadow-soft space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold flex items-center gap-2"><i data-lucide="users" class="w-5 h-5 text-rose-500"></i> Daftar Profil</h2>
+                <button onclick="UI.openAddProfileModal()" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-rose-500 text-white hover:bg-rose-600 flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Profil Baru</button>
+              </div>
+              <div class="space-y-2.5">${profilesListHtml}</div>
+            </div>
+
+            <!-- Active Profile Settings -->
+            <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 sm:p-6 shadow-soft">
+              <h2 class="text-base font-bold flex items-center gap-2 mb-4"><i data-lucide="sliders-horizontal" class="w-5 h-5 text-purple-500"></i> Pengaturan Profil Aktif</h2>
+              <form onsubmit="App.saveProfileSettings(event)" class="space-y-3.5">
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Nama Profil</label>
+                  <input id="set-name" type="text" required value="${this.escapeHtml(profile.name)}" class="w-full px-3.5 py-2 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] text-sm" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold mb-1">Tanggal Lahir (opsional)</label>
+                    <input id="set-dob" type="date" value="${profile.dob || ''}" class="w-full px-3 py-2 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold mb-1">Tujuan Pemantauan</label>
+                    <select id="set-goal" class="w-full px-3 py-2 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] text-sm">
+                      <option value="monitor" ${profile.goal==='monitor'?'selected':''}>Pemantauan Umum</option>
+                      <option value="promil" ${profile.goal==='promil'?'selected':''}>Program Hamil (Promil)</option>
+                      <option value="natural" ${profile.goal==='natural'?'selected':''}>Kenali Masa Subur</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold mb-1">Estimasi Siklus (hari)</label>
+                    <input id="set-cycle" type="number" min="20" max="45" value="${profile.defaultCycleLength || 28}" class="w-full px-3 py-2 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold mb-1">Fase Luteal (hari)</label>
+                    <input id="set-luteal" type="number" min="10" max="17" value="${profile.lutealLength || 14}" class="w-full px-3 py-2 rounded-xl border border-rose-200 dark:border-[#382540] bg-rose-50/30 dark:bg-[#160E1B] text-sm" />
+                  </div>
+                </div>
+                <label class="flex items-center gap-2.5 text-xs font-medium cursor-pointer pt-1">
+                  <input id="set-outliers" type="checkbox" ${profile.excludeOutliers !== false ? 'checked' : ''} class="w-4 h-4 accent-rose-500 rounded" />
+                  <span>Abaikan siklus ekstrem (&gt; 60 hari) dari rata-rata prediksi</span>
+                </label>
+                <div class="pt-2 flex gap-2.5">
+                  <button type="submit" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white text-sm font-semibold">Simpan Pengaturan</button>
+                  <button type="button" onclick="UI.toggleDarkMode()" class="px-4 py-2.5 rounded-xl border border-rose-200 dark:border-[#382540] text-sm font-semibold">Tema</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Local Storage & Backup Card -->
+          <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 sm:p-6 shadow-soft space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold flex items-center gap-2"><i data-lucide="database" class="w-5 h-5 text-teal-500"></i> Ketahanan Data Lokal & Backup</h2>
+              <span class="text-xs font-bold px-3 py-1 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-900/35 dark:text-teal-300">${StorageDB.mode} • ${StorageDB.isPersisted ? 'Persisten' : 'Standar'}</span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Seluruh data disimpan 100% lokal di perangkat Anda tanpa server. Total tersimpan: <strong>${App.profiles.length} profil</strong> & <strong>${totalPeriodsAll} catatan periode</strong>.
+            </p>
+            <div class="flex flex-wrap gap-2.5">
+              <button onclick="App.exportJSON()" class="py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold flex items-center gap-2"><i data-lucide="download" class="w-4 h-4"></i> Ekspor Backup JSON</button>
+              <label class="cursor-pointer py-2.5 px-4 rounded-xl border border-teal-300 dark:border-teal-600/50 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-900/20 text-sm font-semibold flex items-center gap-2">
+                <i data-lucide="upload" class="w-4 h-4"></i> Impor Backup JSON
+                <input type="file" accept=".json" onchange="App.triggerImportJSON(event)" class="hidden" />
+              </label>
+              <button onclick="App.exportCSV()" class="py-2.5 px-4 rounded-xl border border-purple-200 dark:border-purple-500/40 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 text-sm font-semibold flex items-center gap-2"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Ekspor CSV Medis</button>
+            </div>
+            <div class="pt-3 border-t border-rose-100 dark:border-[#382540]">
+              <button onclick="App.deleteProfile('${profile.id}')" class="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1.5">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus Data Profil Aktif ("${this.escapeHtml(profile.name)}")
+              </button>
+            </div>
+          </div>
+
+          <!-- PWA Install & Offline Card -->
+          <div class="bg-white dark:bg-[#1E1423] border border-[#FCE7F3] dark:border-[#382540] rounded-3xl p-5 sm:p-6 shadow-soft space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold flex items-center gap-2"><i data-lucide="smartphone" class="w-5 h-5 text-rose-500"></i> Aplikasi &amp; Mode Offline (PWA)</h2>
+              <span id="pwa-profile-status" class="text-xs font-bold px-3 py-1 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/35 dark:text-pink-300">Memeriksa...</span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Install <strong>Lunara</strong> ke layar utama HP atau komputer agar bisa dibuka layar penuh seperti aplikasi native dan tetap berjalan tanpa koneksi internet. Status Service Worker: <strong id="pwa-sw-status" class="text-slate-700 dark:text-slate-200">Memeriksa...</strong>
+            </p>
+            <div class="flex flex-wrap gap-2.5">
+              <button type="button" id="pwa-profile-install-btn" onclick="PWA.promptInstall()"
+                class="py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition">
+                <i data-lucide="download" class="w-4 h-4"></i> Install ke Homescreen
+              </button>
+            </div>
+          </div>
+        `;
+      }
+    };
+
+    /* =====================================================================
+     * 6. PWA MANAGER (Install Prompt, iOS Guide, Theme Color, SW Updates)
+     * ===================================================================== */
+    const PWA = {
+      deferredPrompt: null,
+      waitingWorker: null,
+      swState: 'unsupported',
+      _expectingUpdateReload: false,
+
+      init() {
+        this.syncThemeColor();
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          this.deferredPrompt = e;
+          this.updateUI();
+        });
+
+        window.addEventListener('appinstalled', () => {
+          this.deferredPrompt = null;
+          this.hideBanner();
+          if (typeof UI !== 'undefined') UI.toast('Lunara berhasil diinstal ke layar utama!');
+          this.updateUI();
+        });
+
+        const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+        if (standaloneQuery && standaloneQuery.addEventListener) {
+          standaloneQuery.addEventListener('change', () => this.updateUI());
+        }
+
+        this.registerServiceWorker();
+        this.updateUI();
+      },
+
+      isStandalone() {
+        return window.matchMedia('(display-mode: standalone)').matches
+          || window.matchMedia('(display-mode: fullscreen)').matches
+          || window.navigator.standalone === true;
+      },
+
+      isIOS() {
+        const ua = window.navigator.userAgent || '';
+        const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+        return /iPad|iPhone|iPod/.test(ua) || isIPadOS;
+      },
+
+      syncThemeColor() {
+        const meta = document.getElementById('meta-theme-color');
+        if (!meta) return;
+        const isDark = document.documentElement.classList.contains('dark');
+        meta.setAttribute('content', isDark ? '#130D16' : '#FFF8FA');
+      },
+
+      async registerServiceWorker() {
+        if (!('serviceWorker' in navigator)) {
+          this.swState = 'unsupported';
+          this.updateUI();
+          return;
+        }
+        const isLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);
+        if (location.protocol !== 'https:' && !isLocalhost) {
+          this.swState = 'insecure';
+          this.updateUI();
+          return;
+        }
+
+        try {
+          const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+          this.swState = 'active';
+
+          if (reg.waiting) {
+            this.waitingWorker = reg.waiting;
+            this.showUpdateBanner();
+          }
+
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                this.waitingWorker = newWorker;
+                this.showUpdateBanner();
+              }
+            });
+          });
+
+          let refreshing = false;
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (this._expectingUpdateReload && !refreshing) {
+              refreshing = true;
+              window.location.reload();
+            }
+          });
+        } catch (err) {
+          this.swState = 'error';
+          console.warn('Registrasi Service Worker gagal:', err);
+        }
+        this.updateUI();
+      },
+
+      showUpdateBanner() {
+        const el = document.getElementById('pwa-update-banner');
+        if (el) el.classList.remove('hidden');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      },
+
+      applyUpdate() {
+        if (!this.waitingWorker) return;
+        this._expectingUpdateReload = true;
+        this.waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      },
+
+      async promptInstall() {
+        if (this.isStandalone()) {
+          UI.toast('Lunara sudah terinstal di perangkat Anda.');
+          return;
+        }
+        if (this.deferredPrompt) {
+          this.deferredPrompt.prompt();
+          const { outcome } = await this.deferredPrompt.userChoice;
+          if (outcome === 'accepted') {
+            this.hideBanner();
+            UI.toast('Lunara sedang diinstal ke layar utama!');
+          } else {
+            UI.toast('Instalasi dibatalkan. Anda dapat memasangnya kapan saja.', 'error');
+          }
+          this.deferredPrompt = null;
+          this.updateUI();
+          return;
+        }
+        this.showGuideModal();
+      },
+
+      dismissBanner() {
+        try { sessionStorage.setItem('lunara_pwa_banner_dismissed', '1'); } catch (e) {}
+        this.hideBanner();
+      },
+
+      hideBanner() {
+        const el = document.getElementById('pwa-install-banner');
+        if (el) el.classList.add('hidden');
+      },
+
+      showGuideModal() {
+        const modal = document.getElementById('pwa-guide-modal');
+        const sub = document.getElementById('pwa-guide-subtitle');
+        const body = document.getElementById('pwa-guide-body');
+        if (!modal || !body) return;
+
+        if (this.isIOS()) {
+          sub.textContent = 'Panduan untuk iPhone / iPad';
+          body.innerHTML = `
+            <ol class="space-y-2.5 list-decimal pl-5">
+              <li>Ketuk ikon <strong>Bagikan (Share)</strong> <span class="inline-flex align-middle"><i data-lucide="share" class="w-4 h-4 text-rose-500"></i></span> di bilah menu browser (Safari/Chrome).</li>
+              <li>Gulir menu ke bawah, lalu pilih <strong>Tambah ke Layar Utama (Add to Home Screen)</strong> <span class="inline-flex align-middle"><i data-lucide="square-plus" class="w-4 h-4 text-rose-500"></i></span>.</li>
+              <li>Ketuk <strong>Tambah (Add)</strong> di pojok kanan atas.</li>
+            </ol>`;
+        } else if (this.swState === 'insecure') {
+          sub.textContent = 'Perlu HTTPS atau localhost';
+          body.innerHTML = `
+            <p>Browser tidak mengizinkan instalasi PWA saat file dibuka langsung lewat <code>file://</code>.</p>
+            <p class="p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 text-xs text-amber-800 dark:text-amber-200">
+              Jalankan lewat server lokal (misal <code>npx serve</code> atau VS Code Live Server di <code>http://localhost</code>), atau unggah ke hosting HTTPS seperti GitHub Pages, Netlify, atau Cloudflare Pages.
+            </p>`;
+        } else {
+          sub.textContent = 'Instalasi melalui menu browser';
+          body.innerHTML = `
+            <p>Tombol install otomatis belum dipicu oleh browser ini. Anda tetap bisa memasang Lunara secara manual:</p>
+            <ol class="space-y-2 list-decimal pl-5">
+              <li>Buka menu browser (ikon <strong>⋮</strong> di Chrome/Android atau ikon install di bilah alamat desktop).</li>
+              <li>Pilih <strong>Install aplikasi</strong> atau <strong>Tambahkan ke layar utama</strong>.</li>
+              <li>Pastikan file <code>manifest.json</code>, <code>sw.js</code>, dan ikon PNG di folder <code>icons/</code> sudah tersedia.</li>
+            </ol>`;
+        }
+
+        modal.classList.remove('hidden');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      },
+
+      closeGuideModal() {
+        const modal = document.getElementById('pwa-guide-modal');
+        if (modal) modal.classList.add('hidden');
+      },
+
+      updateUI() {
+        const installed = this.isStandalone();
+
+        // Tombol Install di header & onboarding
+        document.querySelectorAll('[data-pwa-install-btn]').forEach((btn) => {
+          btn.classList.toggle('hidden', installed);
+          btn.classList.toggle('flex', !installed);
+        });
+
+        // Banner mengambang hanya tampil jika prompt siap atau di iOS (dan belum ditutup di sesi ini)
+        const banner = document.getElementById('pwa-install-banner');
+        if (banner) {
+          let dismissed = false;
+          try { dismissed = sessionStorage.getItem('lunara_pwa_banner_dismissed') === '1'; } catch (e) {}
+          const shouldShow = !installed && !dismissed && (!!this.deferredPrompt || this.isIOS());
+          banner.classList.toggle('hidden', !shouldShow);
+        }
+
+        // Status di Tab Profil & Data (jika sedang dibuka)
+        const statusEl = document.getElementById('pwa-profile-status');
+        const swEl = document.getElementById('pwa-sw-status');
+        const profileBtn = document.getElementById('pwa-profile-install-btn');
+
+        if (statusEl) {
+          if (installed) {
+            statusEl.textContent = 'Sudah Terinstal';
+            statusEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-900/35 dark:text-teal-300';
+          } else if (this.deferredPrompt) {
+            statusEl.textContent = 'Siap Diinstal';
+            statusEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/35 dark:text-pink-300';
+          } else {
+            statusEl.textContent = this.isIOS() ? 'Panduan iOS' : 'Belum Terinstal';
+            statusEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/35 dark:text-amber-300';
+          }
+        }
+
+        if (swEl) {
+          const swLabels = {
+            active: 'Aktif & Siap Offline',
+            insecure: 'Nonaktif (butuh HTTPS / localhost)',
+            unsupported: 'Tidak didukung browser ini',
+            error: 'Gagal dimuat (periksa sw.js)'
+          };
+          swEl.textContent = swLabels[this.swState] || 'Memeriksa...';
+        }
+
+        if (profileBtn) {
+          profileBtn.disabled = installed;
+          if (installed) {
+            profileBtn.className = 'py-2.5 px-4 rounded-xl bg-teal-100 dark:bg-teal-900/30 text-teal-800 dark:text-teal-300 text-sm font-semibold flex items-center gap-2 cursor-default';
+            profileBtn.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i> Lunara Sudah Terinstal';
+          } else {
+            profileBtn.className = 'py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition';
+            profileBtn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i> Install ke Homescreen';
+          }
+        }
+
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+    };
+
+    // Start Application
+    window.addEventListener('DOMContentLoaded', () => App.init());
+  </script>
+</body>
+</html>

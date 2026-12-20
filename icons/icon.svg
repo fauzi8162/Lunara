@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="lunaraGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F43F5E" />
+      <stop offset="100%" stop-color="#9333EA" />
+    </linearGradient>
+    <mask id="moonCut">
+      <rect width="512" height="512" fill="white" />
+      <circle cx="294" cy="212" r="96" fill="black" />
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#lunaraGrad)" />
+  <circle cx="238" cy="264" r="116" fill="#FFFFFF" mask="url(#moonCut)" />
+  <path d="M342 128 L351 157 L380 166 L351 175 L342 204 L333 175 L304 166 L333 157 Z" fill="#FFFFFF" />
+  <path d="M388 214 L394 232 L412 238 L394 244 L388 262 L382 244 L364 238 L382 232 Z" fill="#FCE7F3" opacity="0.9" />
+</svg>
