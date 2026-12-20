@@ -8,6 +8,8 @@
 
 **Lunara** adalah aplikasi web *single-file* bergaya feminin dan modern untuk mencatat siklus menstruasi, memprediksi haid berikutnya serta ovulasi, menganalisis status normalitas siklus, dan memetakan peluang kehamilan (HB) harian berdasarkan model ilmiah. Seluruh data disimpan **100% secara lokal** di browser perangkat pengguna tanpa server maupun pengiriman data ke pihak ketiga.
 
+Link Aplikasi : https://fauzi8162.github.io/Lunara/
+
 ---
 
 ## Daftar Isi
@@ -16,9 +18,6 @@
 - [Pratinjau Tampilan](#pratinjau-tampilan)
 - [Metodologi & Landasan Ilmiah](#metodologi--landasan-ilmiah)
 - [Teknologi & Penyimpanan Data](#teknologi--penyimpanan-data)
-- [Cara Menjalankan](#cara-menjalankan)
-- [Publikasi Gratis ke GitHub Pages](#publikasi-gratis-ke-github-pages)
-- [Struktur Proyek](#struktur-proyek)
 - [Privasi & Backup Data](#privasi--backup-data)
 - [Disclaimer Medis](#disclaimer-medis)
 - [Rencana Pengembangan](#rencana-pengembangan)
@@ -127,50 +126,6 @@ Lunara menghitung prediksi siklus dan peluang konsepsi harian dengan mengacu pad
   - Meminta izin penyimpanan persisten browser (`navigator.storage.persist()`) agar data lebih tahan dari pembersihan cache otomatis.
 
 > *Catatan: Karena Tailwind CSS, Lucide Icons, Chart.js, dan font dimuat melalui CDN, koneksi internet diperlukan saat membuka halaman pertama kali agar tampilan dan grafik termuat sempurna. Meskipun demikian, data siklus Anda **tidak pernah** dikirim keluar dari perangkat.*
-
----
-
-## Cara Menjalankan
-
-Tidak diperlukan proses instalasi maupun *build*.
-
-1. **Unduh atau Clone repositori ini:**
-   ```bash
-   git clone https://github.com/USERNAME/NAMA-REPO.git
-   cd NAMA-REPO
-   ```
-2. **Buka aplikasi:**
-   Klik dua kali file `index.html` untuk langsung membukanya di browser modern (Chrome, Edge, Firefox, atau Safari).
-3. **Opsional — Jalankan dengan server lokal:**
-   Jika ingin mencoba fitur penyimpanan persisten pada origin HTTP lokal, Anda bisa menggunakan ekstensi *Live Server* di VS Code atau menjalankan:
-   ```bash
-   python -m http.server 8000
-   ```
-   Lalu buka `http://localhost:8000` di browser.
-
----
-
-## Publikasi Gratis ke GitHub Pages
-
-Karena seluruh aplikasi berada di satu file `index.html`, Lunara sangat mudah diakses dari HP maupun laptop melalui **GitHub Pages**:
-
-1. Unggah `index.html` dan `README.md` ke repositori GitHub Anda.
-2. Buka tab **Settings** $\rightarrow$ **Pages** di repositori tersebut.
-3. Pada bagian **Build and deployment** $\rightarrow$ **Source**, pilih **Deploy from a branch**.
-4. Pilih branch `main` (folder `/ (root)`), lalu klik **Save**.
-5. Tunggu beberapa saat hingga tautan `https://USERNAME.github.io/NAMA-REPO/` aktif.
-
-> *Pengguna dapat menambahkan tautan tersebut ke layar utama ponsel (**Add to Home Screen**) untuk pengalaman layaknya aplikasi mobile.*
-
----
-
-## Struktur Proyek
-
-```text
-.
-├── index.html    # Seluruh kode aplikasi Lunara (HTML, CSS, JS, & Engine Siklus)
-└── README.md     # Dokumentasi proyek
-```
 
 ---
 
